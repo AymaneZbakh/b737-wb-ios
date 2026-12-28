@@ -28,25 +28,12 @@ struct RootView: View {
 
     var body: some View {
         let balance = Balance(flight)
-        Group {
-            if width == .regular {
-                PadView(flight: $flight, balance: balance, bar: bar(balance))
-            } else {
-                TabView(selection: $page) {
-                    InputsPage(flight: $flight, balance: balance, bar: bar(balance)) { page = .result }
-                        .tabItem { Label("Inputs", systemImage: "slider.horizontal.3") }
-                        .tag(Page.inputs)
-                    ResultPage(balance: balance, bar: bar(balance))
-                        .tabItem { Label("Result", systemImage: "scalemass") }
-                        .tag(Page.result)
-                }
-            }
-        }
+        content(balance)
         .tint(Color.brandText)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .preferredColorScheme(appearance.scheme)
         .overlay(alignment: .top) { toastView }
-        .sensoryFeedback(trigger: balance.status) { _, new in new == .ok ? .success : new == .over ? .error : .warning }
+        .sensoryFeedback(trigger: balance.status) { _, new in feedback(for: new) }
         .onChange(of: flight) { flight.save() }
         // Select the whole number when a field is tapped, so typing replaces it.
         .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
@@ -57,6 +44,29 @@ struct RootView: View {
             guard let shown = toast else { return }
             try? await Task.sleep(for: .seconds(shown.undo == nil ? 2.5 : 7))
             if !Task.isCancelled { withAnimation(.snappy) { toast = nil } }
+        }
+    }
+
+    @ViewBuilder private func content(_ balance: Balance) -> some View {
+        if width == .regular {
+            PadView(flight: $flight, balance: balance, bar: bar(balance))
+        } else {
+            TabView(selection: $page) {
+                InputsPage(flight: $flight, balance: balance, bar: bar(balance)) { page = .result }
+                    .tabItem { Label("Inputs", systemImage: "slider.horizontal.3") }
+                    .tag(Page.inputs)
+                ResultPage(balance: balance, bar: bar(balance))
+                    .tabItem { Label("Result", systemImage: "scalemass") }
+                    .tag(Page.result)
+            }
+        }
+    }
+
+    private func feedback(for status: Balance.Status) -> SensoryFeedback {
+        switch status {
+        case .ok: .success
+        case .caution: .warning
+        case .over: .error
         }
     }
 

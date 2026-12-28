@@ -27,11 +27,18 @@ struct IssueRow: View {
         let over = issue.level == .over, shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Label(issue.text, systemImage: over ? "exclamationmark.octagon.fill" : "exclamationmark.triangle")
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(onPanel ? (over ? Color.brand : .white) : (over ? .white : .brandText))
+            .foregroundStyle(ink)
             .padding(.horizontal, 14).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { if over { shape.fill(onPanel ? Color.white : Color.brand) } }
-            .overlay { if !over { shape.strokeBorder(onPanel ? Color.white.opacity(0.8) : Color.brandText, lineWidth: 1.5) } }
+            .overlay { if !over { shape.strokeBorder(ink.opacity(onPanel ? 0.8 : 1), lineWidth: 1.5) } }
+    }
+
+    private var ink: Color {
+        switch issue.level {
+        case .over: onPanel ? Color.brand : Color.white
+        case .caution: onPanel ? Color.white : Color.brandText
+        }
     }
 }
 

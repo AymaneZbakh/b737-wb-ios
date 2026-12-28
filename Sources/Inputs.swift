@@ -16,10 +16,11 @@ struct FieldTile: View {
     @State private var text = ""
 
     private var on: Bool { focus == field }
+    private var quiet: AnyShapeStyle { alert ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.secondary) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.subheadline).foregroundStyle(alert ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            Text(title).font(.subheadline).foregroundStyle(quiet)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 TextField("0", text: $text)
                     .font(.title2.weight(.semibold).monospacedDigit())
@@ -27,10 +28,10 @@ struct FieldTile: View {
                     .focused($focus, equals: field)
                     .accessibilityLabel(title)
                     .accessibilityHint(caption)
-                if !unit.isEmpty { Text(unit).font(.subheadline).foregroundStyle(alert ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)) }
+                if !unit.isEmpty { Text(unit).font(.subheadline).foregroundStyle(quiet) }
             }
             if !caption.isEmpty {
-                Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(alert ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(quiet)
             }
         }
         .foregroundStyle(alert ? Color.white : Color.primary)
@@ -268,12 +269,20 @@ struct InputsPage: View {
 struct StatusLabel: View {
     let balance: Balance
 
+    private var iconColor: Color {
+        switch balance.status {
+        case .ok: Color.primary
+        case .caution: Color.brandText
+        case .over: Color.white
+        }
+    }
+
     var body: some View {
         let issues = balance.issues, over = balance.status == .over
         HStack(spacing: 10) {
             Image(systemName: issues.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .font(.title2)
-                .foregroundStyle(over ? Color.white : issues.isEmpty ? Color.primary : Color.brandText)
+                .foregroundStyle(iconColor)
             if let first = issues.first {
                 Text(first.text + (issues.count > 1 ? " +\(issues.count - 1)" : "")).fontWeight(.semibold)
                 Spacer(minLength: 0)
