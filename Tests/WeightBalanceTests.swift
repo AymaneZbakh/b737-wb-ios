@@ -1,0 +1,115 @@
+import XCTest
+@testable import B737WB
+
+/// vectors.json holds results produced by the shipped code of "B737 W&B V2".
+final class WeightBalanceTests: XCTestCase {
+    struct Vector: Decodable {
+        let flight: Flight
+        let weights: [Int]
+        let index: [Double]
+        let shown: [String]
+        let factor: String
+        let contingency: Int
+        let ok: [Bool]
+        let envelope: [[Double]]
+        let summary: String?
+    }
+
+    static let vectors: [Vector] = {
+        let url = Bundle(for: WeightBalanceTests.self).url(forResource: "vectors", withExtension: "json")!
+        return try! JSONDecoder().decode([Vector].self, from: Data(contentsOf: url))
+    }()
+
+    func testDefaultsMatchV2() {
+        XCTAssertEqual(Flight(), Self.vectors[0].flight)
+    }
+
+    func testEveryFlightMatchesV2() {
+        XCTAssertEqual(Self.vectors.count, 1500)
+        for (n, v) in Self.vectors.enumerated() {
+            let b = Balance(v.flight)
+            XCTAssertEqual([b.dowCorrected, b.zfw, b.tow, b.lw, b.maxPayload, b.tankCapacity, b.maxFuel, b.maxFuelByMTOW, b.maxFuelByMLW], v.weights, "flight \(n)")
+            let index = [b.doiCorrected, b.zfwIndex, b.towIndex, b.lwIndex]
+            for (mine, theirs) in zip(index, v.index) { XCTAssertEqual(mine, theirs, accuracy: 1e-9, "flight \(n)") }
+            XCTAssertEqual(index.map(fixed2), v.shown, "flight \(n)")
+            XCTAssertEqual(b.limitingFactor.rawValue, v.factor, "flight \(n)")
+            XCTAssertEqual(b.contingency, v.contingency, "flight \(n)")
+            XCTAssertEqual([b.zfwOk, b.towOk, b.lwOk, b.payloadOk, b.fuelOk, b.tripFuelOk], v.ok, "flight \(n)")
+            XCTAssertEqual(b.envelope.map { [Double($0.weight), $0.minIndex, $0.maxIndex] }, v.envelope, "flight \(n)")
+        }
+    }
+
+    func testSummaryTextIsIdenticalToV2() {
+        let locale = Locale(identifier: "en_US")
+        let withText = Self.vectors.filter { $0.summary != nil }
+        XCTAssertEqual(withText.count, 60)
+        for v in withText { XCTAssertEqual(Balance(v.flight).summary(locale: locale), v.summary) }
+    }
+
+    func testIndexFollowsAircraftTypeAndCabinSeat() {
+        var f = Flight()
+        f.extraPilots = 1
+        f.extraCabinCrew = 2
+        XCTAssertEqual(fixed2(Balance(f).doiCorrected), "51.22")
+        f.cabinPosition = .fwd
+        XCTAssertEqual(fixed2(Balance(f).doiCorrected), "46.70")
+        f.aircraftType = .max
+        XCTAssertEqual(fixed2(Balance(f).doiCorrected), "46.74")
+    }
+
+    func testIndexOutsideEnvelopeIsReportedWhenWeightsAreFine() {
+        XCTAssertEqual(Balance(Flight()).status, .ok)
+        for doi in [95.0, 30.0] {
+            var f = Flight()
+            f.doi = doi
+            let b = Balance(f)
+            XCTAssertTrue(b.zfwOk && b.towOk && b.lwOk && b.payloadOk && b.fuelOk && b.tripFuelOk)
+            XCTAssertFalse(b.towInside)
+            XCTAssertEqual(b.status, .over)
+            XCTAssertEqual(b.issues.map(\.text), ["Index outside envelope: ZFW, TOW, LW"])
+        }
+    }
+
+    func testEnvelopeIsInterpolatedBetweenPoints() {
+        // ZFW 55,000 is halfway between 50 t (32...72) and 60 t (35...75), so 33.5...73.5.
+        func inside(_ zfwIndex: Double) -> Bool {
+            var f = Flight()
+            f.payload = 13_500
+            f.doi = zfwIndex - 13.5 * 0.05
+            return Balance(f).zfwInside
+        }
+        XCTAssertTrue(inside(33.6)); XCTAssertFalse(inside(33.4))
+        XCTAssertTrue(inside(73.4)); XCTAssertFalse(inside(73.6))
+    }
+
+    func testFuelBelowMinimumIsACaution() {
+        var f = Flight()
+        f.tof = 7_799
+        XCTAssertEqual(Balance(f).minFuel, 7_800)
+        XCTAssertEqual(Balance(f).status, .caution)
+        f.tof = 7_800
+        XCTAssertEqual(Balance(f).status, .ok)
+        f.tof = 7_799
+        f.payload = 30_000
+        XCTAssertEqual(Balance(f).status, .over)
+    }
+
+    func testNumberEntry() {
+        XCTAssertEqual(parseNumber("50,5", decimal: true), 50.5)
+        XCTAssertEqual(parseNumber("50.5", decimal: true), 50.5)
+        for text in ["66 500", "66\u{202F}500", "66,500", "66.500", "66500", "٦٦٥٠٠"] { XCTAssertEqual(parseNumber(text), 66_500, text) }
+        XCTAssertEqual(parseNumber("1000.5"), 1_001)
+        XCTAssertEqual(parseNumber("15000.25"), 15_000)
+        XCTAssertEqual(parseNumber("1000,"), 1_000)
+        XCTAssertEqual(parseNumber(""), 0)
+        XCTAssertEqual(parseNumber("abc"), 0)
+        XCTAssertLessThanOrEqual(parseNumber("99999999999999999999999"), 9_999_999)
+    }
+
+    func testFlightSurvivesSaving() throws {
+        var f = Flight()
+        f.payload = 18_200
+        f.aircraftType = .max
+        XCTAssertEqual(try JSONDecoder().decode(Flight.self, from: JSONEncoder().encode(f)), f)
+    }
+}

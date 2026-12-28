@@ -1,0 +1,63 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the Xcode project
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen generate
+      - name: Pick simulators
+        run: |
+          xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = [x for r, l in json.load(sys.stdin)['devices'].items() if 'iOS' in r for x in l]
+          def pick(*names):
+              for n in names:
+                  for x in d:
+                      if x['name'].startswith(n): return x
+              sys.exit('No simulator for ' + names[0])
+          for k, x in (('PHONE', pick('iPhone 17', 'iPhone')), ('PAD', pick('iPad Air 11', 'iPad Pro 11', 'iPad'))):
+              print(f\"{k}={x['udid']}\"); print(k, x['name'], file=sys.stderr)
+          " >> "$GITHUB_ENV"
+      - name: Test against V2
+        run: |
+          set -o pipefail
+          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -destination "id=$PHONE" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: |Test Case|Executed|TEST|failed" || { tail -60 test.log; exit 1; }
+      - name: Take screenshots
+        run: |
+          mkdir -p shots
+          APP=build/sim/Build/Products/Debug-iphonesimulator/B737WB.app
+          for d in PHONE PAD; do
+            id=${!d}
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" "$APP"
+            for look in light dark; do for demo in ok over; do for page in inputs result; do
+              if [ $d = PAD ] && [ $page = result ]; then continue; fi
+              xcrun simctl launch --terminate-running-process "$id" com.zbakh.b737wb -appearance $look -demo $demo -page $page
+              sleep 5
+              xcrun simctl io "$id" screenshot "shots/$d-$look-$demo-$page.png"
+            done; done; done
+            xcrun simctl shutdown "$id"
+          done
+      - name: Build the IPA
+        run: |
+          set -o pipefail
+          xcodebuild build -project B737WB.xcodeproj -scheme B737WB -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO 2>&1 | tail -20
+          mkdir Payload
+          cp -R build/device/Build/Products/Release-iphoneos/B737WB.app Payload/
+          zip -qry B737-WB.ipa Payload
+          lipo -info Payload/B737WB.app/B737WB
+      - uses: actions/upload-artifact@v4
+        with: {name: B737-WB-ipa, path: B737-WB.ipa, if-no-files-found: error}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: screenshots, path: shots, if-no-files-found: ignore}

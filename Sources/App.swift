@@ -1,0 +1,122 @@
+import SwiftUI
+
+@main
+struct B737WBApp: App {
+    var body: some Scene {
+        WindowGroup { RootView() }
+    }
+}
+
+enum Page: String { case inputs, result }
+
+enum Appearance: String, CaseIterable {
+    case auto, light, dark
+    var scheme: ColorScheme? { self == .auto ? nil : self == .dark ? .dark : .light }
+}
+
+struct Toast: Equatable {
+    var text: String
+    var undo: Flight?
+}
+
+struct RootView: View {
+    @State private var flight = Flight.saved()
+    @State private var page = Page(rawValue: UserDefaults.standard.string(forKey: "page") ?? "") ?? .inputs
+    @State private var toast: Toast?
+    @AppStorage("appearance") private var appearance = Appearance.auto
+    @Environment(\.horizontalSizeClass) private var width
+
+    var body: some View {
+        let balance = Balance(flight)
+        Group {
+            if width == .regular {
+                PadView(flight: $flight, balance: balance, bar: bar(balance))
+            } else {
+                TabView(selection: $page) {
+                    InputsPage(flight: $flight, balance: balance, bar: bar(balance)) { page = .result }
+                        .tabItem { Label("Inputs", systemImage: "slider.horizontal.3") }
+                        .tag(Page.inputs)
+                    ResultPage(balance: balance, bar: bar(balance))
+                        .tabItem { Label("Result", systemImage: "scalemass") }
+                        .tag(Page.result)
+                }
+            }
+        }
+        .tint(Color.brandText)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .preferredColorScheme(appearance.scheme)
+        .overlay(alignment: .top) { toastView }
+        .sensoryFeedback(trigger: balance.status) { _, new in new == .ok ? .success : new == .over ? .error : .warning }
+        .onChange(of: flight) { flight.save() }
+        // Select the whole number when a field is tapped, so typing replaces it.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            let field = note.object as? UITextField
+            DispatchQueue.main.async { field?.selectAll(nil) }
+        }
+        .task(id: toast) {
+            guard let shown = toast else { return }
+            try? await Task.sleep(for: .seconds(shown.undo == nil ? 2.5 : 7))
+            if !Task.isCancelled { withAnimation(.snappy) { toast = nil } }
+        }
+    }
+
+    private func bar(_ balance: Balance) -> TopBar {
+        TopBar(balance: balance, appearance: $appearance) {
+            UIPasteboard.general.string = balance.summary()
+            withAnimation(.bouncy) { toast = Toast(text: "Summary copied") }
+        } reset: {
+            let before = flight
+            withAnimation(.bouncy) {
+                flight = Flight()
+                toast = Toast(text: "Reset to defaults", undo: before)
+            }
+        }
+    }
+
+    @ViewBuilder private var toastView: some View {
+        if let toast {
+            HStack(spacing: 16) {
+                Text(toast.text)
+                if let before = toast.undo {
+                    Button("Undo") {
+                        withAnimation(.snappy) { flight = before; self.toast = nil }
+                    }
+                    .foregroundStyle(Color.brandText)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 20).padding(.vertical, 13)
+            .glass(Capsule())
+            .padding(.top, 60)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+// MARK: Saving
+
+extension Flight {
+    private static let key = "flight"
+
+    static func saved() -> Flight {
+        #if DEBUG
+        // Used for the build's automatic screenshots: -demo over
+        switch UserDefaults.standard.string(forKey: "demo") {
+        case "ok": return Flight()
+        case "over":
+            var f = Flight()
+            f.payload = 22_300
+            f.tof = 7_000
+            f.extraCabinCrew = 1
+            return f
+        default: break
+        }
+        #endif
+        guard let data = UserDefaults.standard.data(forKey: key), let flight = try? JSONDecoder().decode(Flight.self, from: data) else { return Flight() }
+        return flight
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+}
