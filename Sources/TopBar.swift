@@ -20,7 +20,7 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            Logo().frame(height: 32)
+            Logo().frame(height: 34)
             VStack(alignment: .leading, spacing: 0) {
                 Text("B737 W&B").font(.title3.weight(.bold))
                 Text("Royal Air Maroc").font(.caption).foregroundStyle(.white.opacity(0.9))

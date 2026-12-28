@@ -51,32 +51,36 @@ struct Heading: View {
     }
 }
 
-/// An aircraft balanced on a point, cut into bands like the Ma paie tail fin. Same mark as the app icon.
+/// A balance, cut into bands like the Ma paie tail fin. Same mark as the app icon.
 struct Logo: View {
     var body: some View {
         GeometryReader { geo in
-            let s = geo.size.width / 174
-            let mark = Path { p in
-                p.addLines([CGPoint(x: 167, y: 54), CGPoint(x: 200, y: 54), CGPoint(x: 195, y: 102), CGPoint(x: 132, y: 102)])
-                p.closeSubpath()
-                p.move(to: CGPoint(x: 72, y: 121))
-                p.addLine(to: CGPoint(x: 211, y: 121))
-                p.addCurve(to: CGPoint(x: 166, y: 149), control1: CGPoint(x: 200, y: 138), control2: CGPoint(x: 186, y: 149))
-                p.addLine(to: CGPoint(x: 72, y: 149))
-                p.addCurve(to: CGPoint(x: 43, y: 138), control1: CGPoint(x: 54, y: 149), control2: CGPoint(x: 43, y: 144))
-                p.addCurve(to: CGPoint(x: 72, y: 121), control1: CGPoint(x: 43, y: 130), control2: CGPoint(x: 56, y: 121))
-                p.closeSubpath()
-                p.addLines([CGPoint(x: 119, y: 168), CGPoint(x: 156, y: 205), CGPoint(x: 82, y: 205)])
-                p.closeSubpath()
-            }
-            .applying(CGAffineTransform(scaleX: s, y: s).translatedBy(x: -40, y: -51))
+            let s = geo.size.width / 180
+            let mark = Self.mark.applying(CGAffineTransform(scaleX: s, y: s).translatedBy(x: -38, y: -52))
             ZStack {
                 mark.fill(.white)
                 mark.stroke(.white, style: StrokeStyle(lineWidth: 6 * s, lineJoin: .round))
             }
         }
-        .aspectRatio(174 / 157, contentMode: .fit)
+        .aspectRatio(180 / 159, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+
+    private static let mark = Path { p in
+        func shape(_ xy: [CGFloat]) {
+            p.addLines(stride(from: 0, to: xy.count, by: 2).map { CGPoint(x: xy[$0], y: xy[$0 + 1]) })
+            p.closeSubpath()
+        }
+        shape([43, 72, 115, 72, 122, 55, 134, 55, 141, 72, 213, 72, 213, 85, 43, 85])
+        shape([123, 106, 133, 106, 136, 181, 120, 181])
+        shape([92, 200, 164, 200, 170, 208, 86, 208])
+        for x in [72, 184] as [CGFloat] {
+            shape([x, 106, x + 23, 144, x - 23, 144])
+            p.move(to: CGPoint(x: x + 31, y: 162))
+            p.addCurve(to: CGPoint(x: x, y: 187), control1: CGPoint(x: x + 31, y: 175.8), control2: CGPoint(x: x + 17.1, y: 187))
+            p.addCurve(to: CGPoint(x: x - 31, y: 162), control1: CGPoint(x: x - 17.1, y: 187), control2: CGPoint(x: x - 31, y: 175.8))
+            p.closeSubpath()
+        }
     }
 }
 
