@@ -1,0 +1,25 @@
+# Builds only the IPA, on an Intel Mac, for when GitHub has no Apple-chip Macs free. The checks are in build.yml.
+name: IPA only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    name: Build the IPA
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project B737WB.xcodeproj -scheme B737WB -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath device CODE_SIGNING_ALLOWED=NO 2>&1 | tee device.log | grep -E "error:|BUILD" || { tail -40 device.log; exit 1; }
+          mkdir Payload
+          cp -R device/Build/Products/Release-iphoneos/B737WB.app Payload/
+          zip -qry B737-WB.ipa Payload
+          lipo -info Payload/B737WB.app/B737WB
+      - uses: actions/upload-artifact@v4
+        with: {name: B737-WB-ipa, path: B737-WB.ipa, if-no-files-found: error}
