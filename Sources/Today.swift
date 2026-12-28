@@ -148,7 +148,7 @@ struct MaxTile: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Circle().fill(color).frame(width: 9, height: 9)
-                Text(title).foregroundStyle(.secondary)
+                Text(title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             BigNumber(value: value, size: 30)
             Text(note).font(.footnote.weight(bad ? .semibold : .regular)).foregroundStyle(bad ? Color.brandText : Color.secondary)

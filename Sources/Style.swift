@@ -40,7 +40,8 @@ extension View {
     @ViewBuilder func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         let content = bar()
         if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .top, spacing: 0) { content }
+            // A clean edge, so scrolled text never shows through behind the clock.
+            scrollEdgeEffectStyle(.hard, for: .top).safeAreaBar(edge: .top, spacing: 0) { content }
         } else {
             safeAreaInset(edge: .top, spacing: 0) { content.background(.bar) }
         }

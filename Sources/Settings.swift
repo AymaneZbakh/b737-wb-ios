@@ -36,7 +36,8 @@ struct SettingsView: View {
             }
         }
         .tint(Color.brandText)
-        .preferredColorScheme(appearance.scheme)
+        // An open sheet ignores a change back to nil, so Automatic asks for the phone's own setting by name.
+        .preferredColorScheme(appearance.scheme ?? (UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light))
     }
 
     @ViewBuilder private var look: some View {

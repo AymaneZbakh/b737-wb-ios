@@ -29,6 +29,7 @@ struct FieldRow: View {
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 TextField("0", text: $text)
+                    .foregroundStyle(Color.primary)
                     .font(.title3.weight(.semibold).monospacedDigit())
                     .multilineTextAlignment(.trailing)
                     .keyboardType(decimal ? .decimalPad : .numberPad)
@@ -36,17 +37,18 @@ struct FieldRow: View {
                     .accessibilityLabel(title)
                     .accessibilityHint(caption)
                 // An empty unit still takes its space, so all numbers line up.
-                Text("kg").font(.subheadline).foregroundStyle(quiet).opacity(unit.isEmpty ? 0 : 1).accessibilityHidden(true)
+                Text("kg").font(.subheadline).foregroundStyle(Color.secondary).opacity(unit.isEmpty ? 0 : 1).accessibilityHidden(true)
             }
             .padding(.horizontal, 14)
             .frame(width: pill)
             .frame(minHeight: 40)
-            .background(alert ? Color.white.opacity(0.2) : Color.tile, in: Capsule())
+            .background(Color.tile, in: Capsule())
             .overlay { if on { Capsule().strokeBorder(alert ? Color.white : Color.brandText, lineWidth: 2) } }
         }
         .foregroundStyle(alert ? Color.white : Color.primary)
-        .tint(alert ? Color.white : Color.brandText)
+        .tint(Color.brandText)
         .row(alert: alert)
+        .id(field)
         .onTapGesture { focus = field }
         .onAppear { text = shown }
         .onChange(of: text) { if on { value = parseNumber(text, decimal: decimal) } }
@@ -143,8 +145,7 @@ struct InputList: View {
         VStack(alignment: .leading, spacing: 0) {
             weight
             crew
-            payload
-            fuel
+            load
             limits
         }
     }
@@ -183,17 +184,12 @@ struct InputList: View {
         }
     }
 
-    @ViewBuilder private var payload: some View {
-        Heading(title: "Payload")
-        Card {
-            FieldRow(title: "Payload", caption: "Max \(kg(balance.maxPayload))", alert: !balance.payloadOk, field: .payload, focus: $focus, value: whole(\.payload))
-        }
-    }
-
-    @ViewBuilder private var fuel: some View {
+    @ViewBuilder private var load: some View {
         let b = balance
-        Heading(title: "Fuel")
+        Heading(title: "Payload and fuel")
         Card {
+            FieldRow(title: "Payload", caption: "Max \(kg(b.maxPayload))", alert: !b.payloadOk, field: .payload, focus: $focus, value: whole(\.payload))
+            Line()
             FieldRow(title: "Takeoff fuel", caption: b.fuelOk ? "Max \(kg(b.maxFuel))" : "Tank holds \(kg(b.tankCapacity))",
                      alert: !b.fuelOk || flight.tof > b.maxFuel, field: .tof, focus: $focus, value: whole(\.tof))
             Line()
@@ -233,8 +229,16 @@ struct InputsPage: View {
     @FocusState private var focus: Field?
 
     var body: some View {
-        ScrollView {
-            InputList(flight: $flight, balance: balance, focus: $focus).padding(.horizontal, 16).padding(.bottom, 24)
+        ScrollViewReader { page in
+            ScrollView {
+                InputList(flight: $flight, balance: balance, focus: $focus).padding(.horizontal, 16).padding(.bottom, 24)
+            }
+            // Once the keyboard is up, bring the whole row into the clear, not just the number.
+            .task(id: focus) {
+                guard let field = focus else { return }
+                try? await Task.sleep(for: .milliseconds(350))
+                if !Task.isCancelled { withAnimation(.snappy) { page.scrollTo(field, anchor: .center) } }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.base)

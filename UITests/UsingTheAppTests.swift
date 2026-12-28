@@ -38,6 +38,7 @@ final class UsingTheAppTests: XCTestCase {
         payload.typeText("22300")
         wait(for: payload, toShow: "22300")
         XCTAssertTrue(anything(saying: "Landing 1,451 kg over MLW").waitForExistence(timeout: 10))
+        sleep(1)
         keepPicture("typing")
         app.buttons["Done"].tap()
         wait(for: payload, toShow: "22,300")
@@ -46,6 +47,10 @@ final class UsingTheAppTests: XCTestCase {
         XCTAssertTrue(anything(saying: "Over today's limit by").waitForExistence(timeout: 10))
         app.swipeUp()
         keepPicture("result middle")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Landing, '")).firstMatch.tap()
+        XCTAssertTrue(anything(saying: "Landing index").waitForExistence(timeout: 10))
+        sleep(1)
+        keepPicture("envelope landing")
         app.swipeUp()
         keepPicture("result lower half")
 

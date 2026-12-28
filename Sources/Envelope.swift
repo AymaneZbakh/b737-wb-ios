@@ -98,8 +98,8 @@ struct EnvelopeChart: View {
             let low = env.map(\.minIndex).min() ?? 30, high = env.map(\.maxIndex).max() ?? 85
             let light = Double(env.first?.weight ?? 40_000), heavy = Double(env.last?.weight ?? 80_000)
             let indexes = points.map(\.index), weights = points.map { Double($0.weight) }
-            x0 = max(low - 60, min(low, indexes.min() ?? low) - 4)
-            x1 = min(high + 60, max(high + 12, (indexes.max() ?? high) + 8))
+            x0 = max(low - 60, min(low, indexes.min() ?? low) - 10)
+            x1 = min(high + 60, max(high + 14, (indexes.max() ?? high) + 8))
             y0 = max(0, min(light, weights.min() ?? light) - 2_000)
             y1 = min(heavy * 1.5, max(heavy, weights.max() ?? heavy) + 2_500)
         }
@@ -160,16 +160,18 @@ struct EnvelopeChart: View {
         for (p, at) in zip(points, spots) {
             word(p.id, CGPoint(x: at.x + 13, y: heights[p.id] ?? at.y), .leading, size: 12, weight: .semibold, color: .primary)
         }
-        let limits = [("MTOW", b.flight.mtow), ("MLW", b.flight.mlw), ("MZFW", b.flight.mzfw)]
-        let places = Dictionary(uniqueKeysWithValues: spread(limits.map { ($0.0, plot.y(Double($0.1))) }, gap: 13))
-        for (name, weight) in limits { word(name, CGPoint(x: edges(weight).1 + 7, y: places[name] ?? 0), .leading) }
-        word("Today", CGPoint(x: edges(b.limit).0 - 7, y: plot.y(Double(b.limit))), .trailing, weight: .semibold, color: .brandText)
 
-        // The index range allowed at the weight that is picked.
+        // Outside the envelope: the limits, and the index range allowed at the weight that is picked.
         let chosen = points.first { $0.id == picked } ?? points[1]
         let level = plot.y(Double(chosen.weight)), ends = edges(chosen.weight), allowed = b.allowedIndex(at: chosen.weight)
-        word(String(format: "%.1f", allowed.low), CGPoint(x: ends.0 + 6, y: level + 2), .topLeading, weight: .semibold, color: .primary)
-        word(String(format: "%.1f", allowed.high), CGPoint(x: ends.1 - 6, y: level + 2), .topTrailing, weight: .semibold, color: .primary)
+        let today = plot.y(Double(b.limit))
+        let left = Dictionary(uniqueKeysWithValues: spread([("low", level), ("today", today)], gap: 14))
+        word(String(format: "%.1f", allowed.low), CGPoint(x: ends.0 - 8, y: left["low"] ?? level), .trailing, weight: .semibold, color: .primary)
+        word("Today", CGPoint(x: edges(b.limit).0 - 8, y: left["today"] ?? today), .trailing, weight: .semibold, color: .brandText)
+        let limits = [("MTOW", b.flight.mtow), ("MLW", b.flight.mlw), ("MZFW", b.flight.mzfw)]
+        let right = Dictionary(uniqueKeysWithValues: spread(limits.map { ($0.0, plot.y(Double($0.1))) } + [("high", level)], gap: 13))
+        for (name, weight) in limits { word(name, CGPoint(x: edges(weight).1 + 8, y: right[name] ?? 0), .leading) }
+        word(String(format: "%.1f", allowed.high), CGPoint(x: ends.1 + 8, y: right["high"] ?? level), .leading, weight: .semibold, color: .primary)
 
         // Scale
         let tons = Plot.step((plot.y1 - plot.y0) / 1_000, count: 6)
@@ -190,7 +192,6 @@ struct EnvelopeChart: View {
                        + b.envelope.reversed().map { CGPoint(x: plot.x($0.maxIndex), y: plot.y(Double($0.weight))) })
         shape.closeSubpath()
         c.fill(shape, with: .color(.primary.opacity(0.05)))
-        let today = plot.y(Double(b.limit))
         var usable = c
         usable.clip(to: Path(CGRect(x: 0, y: today, width: w, height: max(0, h - today))))
         usable.fill(shape, with: .color(.primary.opacity(0.1)))

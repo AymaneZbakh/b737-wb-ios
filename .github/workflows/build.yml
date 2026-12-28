@@ -22,23 +22,29 @@ jobs:
           xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBTests -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: |Test Case|Executed|failed" || { tail -60 test.log; exit 1; }
 
   use:
-    name: Use the app
+    name: Use the app (${{ matrix.device }})
     runs-on: macos-26
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {device: iPhone, names: '"iPhone 17" iPhone', tests: UsingTheAppTests}
+          - {device: iPad, names: '"iPad Air 11" "iPad Pro 11" iPad', tests: OnPadTests}
     steps:
       - uses: actions/checkout@v4
       - run: brew install --quiet xcodegen && xcodegen generate
-      - run: python3 .github/simulator.py "iPhone 17" iPhone >> "$GITHUB_ENV"
-      - name: Type, read the result, reopen, reset
+      - run: python3 .github/simulator.py ${{ matrix.names }} >> "$GITHUB_ENV"
+      - name: Use it as a person would
         run: |
           set -o pipefail
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBUITests -destination "id=$SIM" -derivedDataPath build -resultBundlePath use.xcresult 2>&1 | tee use.log | grep -E "error:|Test Case|Executed|failed" || { tail -60 use.log; exit 1; }
+          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBUITests/${{ matrix.tests }} -destination "id=$SIM" -derivedDataPath build -resultBundlePath use.xcresult 2>&1 | tee use.log | grep -E "error:|Test Case|Executed|failed" || { tail -60 use.log; exit 1; }
       - if: always()
         run: xcrun xcresulttool export attachments --path use.xcresult --output-path shots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: screenshots-use, path: shots}
+        with: {name: 'screenshots-use-${{ matrix.device }}', path: shots}
 
   screenshots:
     name: Screenshots (${{ matrix.device }})
