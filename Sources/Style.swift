@@ -77,18 +77,27 @@ private struct FloatingBar<Bar: View>: ViewModifier {
     }
 }
 
-/// Lets content melt into the page as it slides under a bar: nearly gone at the edge of the screen, clear just past the bar.
+/// Lets content melt into the page as it slides under a bar, with Ma Paie's measured fade: solid from the edge of the
+/// screen to just inside the bar, then clearing slowly at first and faster towards the page, until 15 points past the bar.
 struct EdgeFade: View {
     let edge: VerticalEdge
 
+    private static let stops: [Gradient.Stop] = (0...8).map { step in
+        let t = Double(step) / 8
+        return Gradient.Stop(color: Color.base.opacity(1 - pow(t, 1.5)), location: t)
+    }
+
     var body: some View {
-        LinearGradient(stops: [.init(color: .base.opacity(0.95), location: 0), .init(color: .base.opacity(0.85), location: 0.4),
-                               .init(color: .base.opacity(0.45), location: 0.75), .init(color: .base.opacity(0), location: 1)],
-                       startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
-            .padding(edge == .top ? .bottom : .top, -14)
-            .ignoresSafeArea(edges: edge == .top ? [.top, .horizontal] : [.bottom, .horizontal])
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        let top = edge == .top
+        VStack(spacing: 0) {
+            if top { Color.base }
+            LinearGradient(stops: Self.stops, startPoint: top ? .top : .bottom, endPoint: top ? .bottom : .top).frame(height: 61)
+            if !top { Color.base }
+        }
+        .padding(top ? .bottom : .top, -15)
+        .ignoresSafeArea(edges: top ? [.top, .horizontal] : [.bottom, .horizontal])
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

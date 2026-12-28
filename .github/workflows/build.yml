@@ -1,12 +1,9 @@
 name: Build IPA
-# Mac minutes count ten times against the free allowance, so everything runs on one Mac, and only when asked.
+# Everything runs on one Mac, and only when asked.
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
     name: Build and check
