@@ -231,8 +231,13 @@ struct Balance {
 func num(_ value: Int, locale: Locale = .current) -> String { value.formatted(.number.locale(locale)) }
 func kg(_ value: Int) -> String { num(value) + " kg" }
 
-/// Two decimals, exact halves rounded away from zero, as V2 shows them.
-func fixed2(_ value: Double) -> String { String(format: "%.2f", value >= 0 ? value.nextUp : value.nextDown) }
+/// Two decimals, as V2 shows them. The system formatter rounds exact halves to the even digit where V2 rounds
+/// away from zero. An exact half can only be an odd number of eighths (.125, .375, .625, .875), so only those are nudged.
+func fixed2(_ value: Double) -> String {
+    let eighths = value * 8
+    let exactHalf = eighths == eighths.rounded() && eighths.truncatingRemainder(dividingBy: 2) != 0
+    return String(format: "%.2f", exactHalf ? (value > 0 ? value.nextUp : value.nextDown) : value)
+}
 
 /// "66 500", "66,500" and "66.500" are all 66500; "50,5" and "50.5" are both 50.5. Blank is 0, as in V2.
 func parseNumber(_ text: String, decimal: Bool = false) -> Double {
