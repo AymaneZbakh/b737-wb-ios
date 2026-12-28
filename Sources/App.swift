@@ -23,6 +23,7 @@ struct RootView: View {
     @State private var flight = Flight.saved()
     @State private var page = Page(rawValue: UserDefaults.standard.string(forKey: "page") ?? "") ?? .inputs
     @State private var toast: Toast?
+    @State private var showSettings = false
     @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.horizontalSizeClass) private var width
 
@@ -33,6 +34,9 @@ struct RootView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .preferredColorScheme(appearance.scheme)
         .overlay(alignment: .top) { toastView }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(balance: balance, appearance: $appearance, copy: { copy(balance) }, reset: reset)
+        }
         .sensoryFeedback(trigger: balance.status) { _, new in feedback(for: new) }
         .onChange(of: flight) { flight.save() }
         // Select the whole number when a field is tapped, so typing replaces it.
@@ -49,13 +53,13 @@ struct RootView: View {
 
     @ViewBuilder private func content(_ balance: Balance) -> some View {
         if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
-            PadView(flight: $flight, balance: balance, bar: bar(balance))
+            PadView(flight: $flight, balance: balance, bar: bar)
         } else {
             TabView(selection: $page) {
-                InputsPage(flight: $flight, balance: balance, bar: bar(balance)) { page = .result }
+                InputsPage(flight: $flight, balance: balance, bar: bar) { page = .result }
                     .tabItem { Label("Inputs", systemImage: "slider.horizontal.3") }
                     .tag(Page.inputs)
-                ResultPage(balance: balance, bar: bar(balance))
+                ResultPage(balance: balance, bar: bar)
                     .tabItem { Label("Result", systemImage: "scalemass") }
                     .tag(Page.result)
             }
@@ -70,16 +74,20 @@ struct RootView: View {
         }
     }
 
-    private func bar(_ balance: Balance) -> TopBar {
-        TopBar(balance: balance, appearance: $appearance) {
-            UIPasteboard.general.string = balance.summary()
-            withAnimation(.bouncy) { toast = Toast(text: "Summary copied") }
-        } reset: {
-            let before = flight
-            withAnimation(.bouncy) {
-                flight = Flight()
-                toast = Toast(text: "Reset to defaults", undo: before)
-            }
+    private var bar: TopBar {
+        TopBar(type: $flight.aircraftType) { showSettings = true }
+    }
+
+    private func copy(_ balance: Balance) {
+        UIPasteboard.general.string = balance.summary()
+        withAnimation(.bouncy) { toast = Toast(text: "Summary copied") }
+    }
+
+    private func reset() {
+        let before = flight
+        withAnimation(.bouncy) {
+            flight = Flight()
+            toast = Toast(text: "Reset to defaults", undo: before)
         }
     }
 
@@ -97,7 +105,7 @@ struct RootView: View {
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 20).padding(.vertical, 13)
             .glass(Capsule())
-            .padding(.top, 60)
+            .padding(.top, 66)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
     }

@@ -1,15 +1,23 @@
 import SwiftUI
 
 extension Color {
-    private static func pair(_ light: UIColor, _ dark: UIColor) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    private static func pair(_ light: Int, _ dark: Int) -> Color {
+        func color(_ hex: Int) -> UIColor {
+            UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+        }
+        return Color(uiColor: UIColor { color($0.userInterfaceStyle == .dark ? dark : light) })
     }
 
-    static let brand = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
-    /// Red that stays readable as text on both white and black.
-    static let brandText = pair(UIColor(red: 200 / 255, green: 16 / 255, blue: 46 / 255, alpha: 1), UIColor(red: 1, green: 0.42, blue: 0.47, alpha: 1))
-    static let base = pair(.white, .black)
-    static let tile = pair(UIColor(white: 0.945, alpha: 1), UIColor(white: 0.16, alpha: 1))
+    static let brand = pair(0xC8102E, 0xC8102E)
+    /// Red that stays readable as text on both light and dark cards.
+    static let brandText = pair(0xC8102E, 0xFF6B78)
+    static let base = pair(0xF2F2F7, 0x000000)
+    static let card = pair(0xFFFFFF, 0x1C1C1E)
+    static let tile = pair(0xECECF0, 0x363638)
+    // What the takeoff weight is made of. Checked to stay distinct for colour-blind readers.
+    static let aircraft = pair(0x6E6E73, 0x8E8E93)
+    static let payload = pair(0x1F6FCB, 0x3B87E0)
+    static let fuel = pair(0xB87700, 0xC98A0C)
 }
 
 extension View {
@@ -22,36 +30,96 @@ extension View {
                 ZStack {
                     shape.fill(.ultraThinMaterial)
                     if let tint { shape.fill(tint) }
-                    shape.stroke(.white.opacity(0.3), lineWidth: 1)
+                    shape.stroke(Color.primary.opacity(0.12), lineWidth: 1)
                 }
             }
         }
     }
 
-    /// One line of a list: solid red when something is wrong, grey while it is being edited.
-    func row(alert: Bool = false, editing: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return padding(.horizontal, 12).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-            .background { if alert { shape.fill(Color.brand) } else if editing { shape.fill(Color.tile) } }
-            .overlay { if alert && editing { shape.strokeBorder(Color.primary, lineWidth: 2) } }
+    /// Keeps a bar above scrolling content, which fades out under it.
+    @ViewBuilder func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        let content = bar()
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .top, spacing: 0) { content }
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) { content.background(.bar) }
+        }
+    }
+
+    /// Keeps the live result above the tab bar or the keyboard.
+    @ViewBuilder func floatingFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
+        let content = footer()
+        if #available(iOS 26.0, *) {
+            safeAreaBar(edge: .bottom, spacing: 0) { content }
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) { content }
+        }
+    }
+
+    /// One line of a card, solid red when something is wrong.
+    func row(alert: Bool = false) -> some View {
+        padding(.horizontal, 16).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background { if alert { Color.brand } }
+            .contentShape(Rectangle())
     }
 }
 
-/// Hairline between two lines of a list.
-struct Line: View {
-    var body: some View { Divider().padding(.horizontal, 12) }
-}
-
-struct Heading: View {
-    let title: String
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
 
     var body: some View {
-        Text(title).font(.title3.weight(.bold)).padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
-/// A balance, cut into bands like the Ma paie tail fin. Same mark as the app icon.
+/// Hairline between two lines of a card.
+struct Line: View {
+    var body: some View { Divider().padding(.horizontal, 16) }
+}
+
+/// Big title above a card, with an optional note in red on the right.
+struct Heading: View {
+    let title: String
+    var note = ""
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if !note.isEmpty { Text(note).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandText) }
+        }
+        .padding(.horizontal, 4).padding(.top, 26).padding(.bottom, 10)
+    }
+}
+
+struct BigNumber: View {
+    let value: Int
+    var size: CGFloat = 46
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(num(value)).font(.system(size: size, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+            Text("kg").font(size > 36 ? .headline : .subheadline.weight(.semibold))
+        }
+    }
+}
+
+/// The app icon as a tile: a balance, cut into bands like the Ma Paie tail fin.
+struct LogoTile: View {
+    var size: CGFloat = 42
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(Color.brand)
+            .overlay { Logo().frame(width: size * 0.7) }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 struct Logo: View {
     var body: some View {
         GeometryReader { geo in
@@ -63,7 +131,6 @@ struct Logo: View {
             }
         }
         .aspectRatio(180 / 159, contentMode: .fit)
-        .accessibilityHidden(true)
     }
 
     private static let mark = Path { p in
@@ -84,26 +151,7 @@ struct Logo: View {
     }
 }
 
-/// Solid red band under the top bar, edge to edge.
-struct Band<Content: View>: View {
-    /// Keeps the red going when the page is pulled down.
-    var pulls = true
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 18)
-            .background(Color.brand, ignoresSafeAreaEdges: .horizontal)
-            .background(alignment: .top) {
-                if pulls { Color.brand.ignoresSafeArea(edges: .horizontal).frame(height: 900).offset(y: -899) }
-            }
-            .environment(\.colorScheme, .dark)
-    }
-}
-
-/// A two-way switch: a white lens sliding inside a glass capsule.
+/// A two-way switch: a lens sliding inside a glass capsule, like the tab bar.
 struct GlassSwitch<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
@@ -118,14 +166,14 @@ struct GlassSwitch<Value: Hashable>: View {
                     withAnimation(.bouncy(duration: 0.4)) { selection = option }
                 } label: {
                     Text(title(option))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(on ? Color.brand : Color.white)
+                        .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(on ? Color.brandText : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .background {
-                    if on { Capsule().fill(.white).matchedGeometryEffect(id: "lens", in: space) }
+                    if on { Capsule().fill(Color.primary.opacity(0.1)).matchedGeometryEffect(id: "lens", in: space) }
                 }
                 .accessibilityAddTraits(on ? .isSelected : [])
             }

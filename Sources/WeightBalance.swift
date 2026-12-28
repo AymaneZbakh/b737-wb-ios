@@ -160,13 +160,19 @@ struct Balance {
         return out
     }
 
-    var limitExplanation: String {
-        let up = "Takeoff can go up to \(kg(limit))"
+    /// Where today's maximum takeoff weight comes from.
+    var limitReason: String {
         switch limitingFactor {
-        case .mtow: return "Max takeoff weight is the limit today. \(up)."
-        case .mlw: return "Max landing weight is the limit today. \(up): MLW \(num(flight.mlw)) + trip fuel \(num(flight.tripFuel))."
-        case .mzfw: return "Max zero fuel weight is the limit today. \(up): MZFW \(num(flight.mzfw)) + takeoff fuel \(num(flight.tof))."
+        case .mtow: "Limited by MTOW"
+        case .mlw: "Limited by landing: MLW \(num(flight.mlw)) + trip fuel \(num(flight.tripFuel))"
+        case .mzfw: "Limited by zero fuel: MZFW \(num(flight.mzfw)) + takeoff fuel \(num(flight.tof))"
         }
+    }
+
+    /// The index range allowed at a weight, to one decimal. Rounded inwards, so it never promises more than the envelope.
+    func allowedIndex(at weight: Int) -> (low: Double, high: Double) {
+        let r = Self.range(envelope, at: weight), hair = 1e-6
+        return (((r.lowerBound * 10 - hair).rounded(.up)) / 10, ((r.upperBound * 10 + hair).rounded(.down)) / 10)
     }
 
     // MARK: Exports

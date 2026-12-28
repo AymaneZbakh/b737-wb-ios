@@ -112,4 +112,30 @@ final class WeightBalanceTests: XCTestCase {
         f.aircraftType = .max
         XCTAssertEqual(try JSONDecoder().decode(Flight.self, from: JSONEncoder().encode(f)), f)
     }
+
+    func testTodaysLimitSaysWhereItComesFrom() {
+        var f = Flight()
+        XCTAssertEqual(Balance(f).limit, 72_349)
+        XCTAssertEqual(Balance(f).limitReason, "Limited by landing: MLW \(num(66_349)) + trip fuel \(num(6_000))")
+        f.tof = 7_000
+        XCTAssertEqual(Balance(f).limit, 69_731)
+        XCTAssertEqual(Balance(f).limitReason, "Limited by zero fuel: MZFW \(num(62_731)) + takeoff fuel \(num(7_000))")
+        f.tof = 18_000
+        f.tripFuel = 15_000
+        XCTAssertEqual(Balance(f).limit, 79_010)
+        XCTAssertEqual(Balance(f).limitReason, "Limited by MTOW")
+    }
+
+    func testAllowedIndexIsNeverWiderThanTheEnvelope() {
+        let b = Balance(Flight())
+        XCTAssertEqual(b.allowedIndex(at: 50_000).low, 32)
+        XCTAssertEqual(b.allowedIndex(at: 50_000).high, 72)
+        for weight in stride(from: 38_000, through: 82_000, by: 137) {
+            let shown = b.allowedIndex(at: weight), real = Balance.range(b.envelope, at: weight)
+            XCTAssertGreaterThanOrEqual(shown.low, real.lowerBound - 1e-6)
+            XCTAssertLessThanOrEqual(shown.high, real.upperBound + 1e-6)
+            XCTAssertEqual(shown.low, real.lowerBound, accuracy: 0.1001)
+            XCTAssertEqual(shown.high, real.upperBound, accuracy: 0.1001)
+        }
+    }
 }

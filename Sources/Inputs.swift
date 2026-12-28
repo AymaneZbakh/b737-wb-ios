@@ -15,6 +15,7 @@ struct FieldRow: View {
     @FocusState.Binding var focus: Field?
     @Binding var value: Double
     @State private var text = ""
+    @ScaledMetric(relativeTo: .title3) private var pill = 146
 
     private var on: Bool { focus == field }
     private var quiet: Color { alert ? Color.white : Color.secondary }
@@ -25,24 +26,27 @@ struct FieldRow: View {
                 Text(title)
                 if !caption.isEmpty { Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(quiet) }
             }
-            .layoutPriority(1)
+            Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 TextField("0", text: $text)
                     .font(.title3.weight(.semibold).monospacedDigit())
                     .multilineTextAlignment(.trailing)
                     .keyboardType(decimal ? .decimalPad : .numberPad)
                     .focused($focus, equals: field)
-                    .frame(minWidth: 96)
                     .accessibilityLabel(title)
                     .accessibilityHint(caption)
                 // An empty unit still takes its space, so all numbers line up.
                 Text("kg").font(.subheadline).foregroundStyle(quiet).opacity(unit.isEmpty ? 0 : 1).accessibilityHidden(true)
             }
+            .padding(.horizontal, 14)
+            .frame(width: pill)
+            .frame(minHeight: 40)
+            .background(alert ? Color.white.opacity(0.2) : Color.tile, in: Capsule())
+            .overlay { if on { Capsule().strokeBorder(alert ? Color.white : Color.brandText, lineWidth: 2) } }
         }
         .foregroundStyle(alert ? Color.white : Color.primary)
         .tint(alert ? Color.white : Color.brandText)
-        .row(alert: alert, editing: on)
-        .contentShape(Rectangle())
+        .row(alert: alert)
         .onTapGesture { focus = field }
         .onAppear { text = shown }
         .onChange(of: text) { if on { value = parseNumber(text, decimal: decimal) } }
@@ -57,24 +61,26 @@ struct FieldRow: View {
     }
 }
 
-/// A calculated value, in grey so it doesn't look editable.
+/// A calculated value: no pill, so it doesn't look editable.
 struct ValueRow: View {
     let title: String
     let value: Int
     let caption: String
+    var problem = false
 
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                Text(caption).font(.footnote).foregroundStyle(.secondary)
+                Text(caption).font(.footnote.weight(problem ? .semibold : .regular)).foregroundStyle(problem ? Color.brandText : Color.secondary)
             }
             Spacer(minLength: 8)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(num(value)).font(.title3.monospacedDigit())
                 Text("kg").font(.subheadline)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(problem ? Color.brandText : Color.secondary)
+            .padding(.trailing, 14)
         }
         .row()
         .accessibilityElement(children: .combine)
@@ -136,75 +142,82 @@ struct InputList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             weight
-            fuel
             crew
+            payload
+            fuel
             limits
-            Text("B737-800 Ops. Developed by Aymane ZBAKH").font(.footnote).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity).padding(.vertical, 24)
         }
     }
 
     @ViewBuilder private var weight: some View {
         Heading(title: "Weight")
-        FieldRow(title: "DOW", caption: "Dry operating weight", field: .dow, focus: $focus, value: whole(\.dow))
-        Line()
-        FieldRow(title: "DOI", caption: "Dry operating index", unit: "", decimal: true, field: .doi, focus: $focus, value: $flight.doi)
-        Line()
-        FieldRow(title: "Payload", caption: "Max \(kg(balance.maxPayload))", alert: !balance.payloadOk, field: .payload, focus: $focus, value: whole(\.payload))
-    }
-
-    @ViewBuilder private var fuel: some View {
-        let b = balance
-        Heading(title: "Fuel")
-        FieldRow(title: "Takeoff fuel", caption: b.fuelOk ? "Max \(kg(b.maxFuel))" : "Tank holds \(kg(b.tankCapacity))",
-                 alert: !b.fuelOk || flight.tof > b.maxFuel, field: .tof, focus: $focus, value: whole(\.tof))
-        Line()
-        FieldRow(title: "Trip fuel", caption: b.tripFuelOk ? "Burned in flight" : "More than takeoff fuel", alert: !b.tripFuelOk, field: .trip, focus: $focus, value: whole(\.tripFuel))
-        Line()
-        FieldRow(title: "Alternate fuel", caption: "To the alternate", field: .alternate, focus: $focus, value: whole(\.alternateFuel))
-        Line()
-        ValueRow(title: "Contingency", value: b.contingency, caption: "5% of trip fuel")
-        Line()
-        ValueRow(title: "Minimum fuel", value: b.minFuel, caption: "Trip, alternate and contingency")
-        if !b.minFuelOk {
-            IssueRow(issue: Issue(level: .caution, text: "Takeoff fuel is \(kg(b.minFuel - flight.tof)) short")).padding(.top, 4)
+        Card {
+            FieldRow(title: "DOW", caption: "Dry operating weight", field: .dow, focus: $focus, value: whole(\.dow))
+            Line()
+            FieldRow(title: "DOI", caption: "Dry operating index", unit: "", decimal: true, field: .doi, focus: $focus, value: $flight.doi)
         }
     }
 
     @ViewBuilder private var crew: some View {
         let arms = CrewArms.of(flight.aircraftType)
         Heading(title: "Extra crew")
-        StepRow(title: "Pilots", caption: "\(Balance.pilotKg) kg each", limit: 2, value: $flight.extraPilots)
-        Line()
-        StepRow(title: "Cabin crew", caption: "\(Balance.cabinKg) kg each", limit: 9, value: $flight.extraCabinCrew)
-        Line()
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Cabin crew seat")
-                Text("Index \(signed(arms.cabin(flight.cabinPosition))) each").font(.footnote).foregroundStyle(.secondary)
+        Card {
+            StepRow(title: "Pilots", caption: "\(Balance.pilotKg) kg each, index \(signed(arms.observer1)), \(signed(arms.observer2))", limit: 2, value: $flight.extraPilots)
+            Line()
+            StepRow(title: "Cabin crew", caption: "\(Balance.cabinKg) kg each, index \(signed(arms.cabin(flight.cabinPosition)))", limit: 9, value: $flight.extraCabinCrew)
+            Line()
+            HStack {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Cabin crew seat")
+                    Text("Standard crew is 2 and 4").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Picker("Cabin crew seat", selection: $flight.cabinPosition) {
+                    Text("Fwd").tag(CabinSeat.fwd)
+                    Text("Aft").tag(CabinSeat.aft)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 124)
             }
-            Spacer(minLength: 8)
-            Picker("Cabin crew seat", selection: $flight.cabinPosition) {
-                Text("Fwd").tag(CabinSeat.fwd)
-                Text("Aft").tag(CabinSeat.aft)
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 130)
+            .row()
         }
-        .row()
-        Text("Added to the standard 2 pilots and 4 cabin crew. Pilot index \(signed(arms.observer1)), then \(signed(arms.observer2)).")
-            .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, 4)
+    }
+
+    @ViewBuilder private var payload: some View {
+        Heading(title: "Payload")
+        Card {
+            FieldRow(title: "Payload", caption: "Max \(kg(balance.maxPayload))", alert: !balance.payloadOk, field: .payload, focus: $focus, value: whole(\.payload))
+        }
+    }
+
+    @ViewBuilder private var fuel: some View {
+        let b = balance
+        Heading(title: "Fuel")
+        Card {
+            FieldRow(title: "Takeoff fuel", caption: b.fuelOk ? "Max \(kg(b.maxFuel))" : "Tank holds \(kg(b.tankCapacity))",
+                     alert: !b.fuelOk || flight.tof > b.maxFuel, field: .tof, focus: $focus, value: whole(\.tof))
+            Line()
+            FieldRow(title: "Trip fuel", caption: b.tripFuelOk ? "Burned in flight" : "More than takeoff fuel", alert: !b.tripFuelOk, field: .trip, focus: $focus, value: whole(\.tripFuel))
+            Line()
+            FieldRow(title: "Alternate fuel", caption: "To the alternate", field: .alternate, focus: $focus, value: whole(\.alternateFuel))
+            Line()
+            ValueRow(title: "Contingency", value: b.contingency, caption: "5% of trip fuel")
+            Line()
+            ValueRow(title: "Minimum fuel", value: b.minFuel, caption: b.minFuelOk ? "Trip, alternate, contingency" : "Takeoff fuel is \(kg(b.minFuel - flight.tof)) short", problem: !b.minFuelOk)
+        }
     }
 
     @ViewBuilder private var limits: some View {
-        Heading(title: "Limits")
-        FieldRow(title: "MTOW", caption: "Max takeoff weight", field: .mtow, focus: $focus, value: whole(\.mtow))
-        Line()
-        FieldRow(title: "MLW", caption: "Max landing weight", field: .mlw, focus: $focus, value: whole(\.mlw))
-        Line()
-        FieldRow(title: "MZFW", caption: "Max zero fuel weight", field: .mzfw, focus: $focus, value: whole(\.mzfw))
-        Line()
-        FieldRow(title: "Fuel capacity", caption: "Tanks full", field: .capacity, focus: $focus, value: whole(\.fuelCapacityKg))
+        Heading(title: "Limits", note: "Use OPT")
+        Card {
+            FieldRow(title: "MTOW", caption: "Max takeoff weight", field: .mtow, focus: $focus, value: whole(\.mtow))
+            Line()
+            FieldRow(title: "MLW", caption: "Max landing weight", field: .mlw, focus: $focus, value: whole(\.mlw))
+            Line()
+            FieldRow(title: "MZFW", caption: "Max zero fuel weight", field: .mzfw, focus: $focus, value: whole(\.mzfw))
+            Line()
+            FieldRow(title: "Fuel capacity", caption: "Tanks full", field: .capacity, focus: $focus, value: whole(\.fuelCapacityKg))
+        }
     }
 
     private func signed(_ v: Double) -> String { (v > 0 ? "+" : "−") + fixed2(abs(v)) }
@@ -221,18 +234,12 @@ struct InputsPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                Band {
-                    GlassSwitch(options: AircraftType.allCases, selection: $flight.aircraftType) { "737 " + $0.rawValue }
-                        .accessibilityLabel("Aircraft type")
-                }
-                InputList(flight: $flight, balance: balance, focus: $focus).padding(.horizontal, 8)
-            }
+            InputList(flight: $flight, balance: balance, focus: $focus).padding(.horizontal, 16).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.base)
-        .safeAreaInset(edge: .top, spacing: 0) { bar }
-        .safeAreaInset(edge: .bottom) { footer }
+        .pinnedBar { bar }
+        .floatingFooter { footer }
     }
 
     /// Live result while typing, just above the tab bar or the keyboard.

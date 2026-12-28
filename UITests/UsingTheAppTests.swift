@@ -30,33 +30,42 @@ final class UsingTheAppTests: XCTestCase {
         XCTAssertTrue(anything(saying: "Within limits").exists)
 
         // Typing replaces the old number, and the result follows at once.
+        index.tap()
+        index.typeText("48.25")
+        wait(for: index, toShow: "48.25")
+        app.buttons["Done"].tap()
         payload.tap()
         payload.typeText("22300")
         wait(for: payload, toShow: "22300")
         XCTAssertTrue(anything(saying: "Landing 1,451 kg over MLW").waitForExistence(timeout: 10))
         keepPicture("typing")
-        index.tap()
-        index.typeText("48.25")
-        wait(for: index, toShow: "48.25")
         app.buttons["Done"].tap()
         wait(for: payload, toShow: "22,300")
 
         app.tabBars.buttons["Result"].tap()
-        XCTAssertTrue(anything(saying: "Over the takeoff limit by").waitForExistence(timeout: 10))
+        XCTAssertTrue(anything(saying: "Over today's limit by").waitForExistence(timeout: 10))
+        app.swipeUp()
+        keepPicture("result middle")
         app.swipeUp()
         keepPicture("result lower half")
 
         // The flight is still there after closing the app.
         app.terminate()
-        app.launchArguments = ["-appearance", "light"]
+        app.launchArguments = []
         app.launch()
         XCTAssertTrue(payload.waitForExistence(timeout: 30))
         wait(for: payload, toShow: "22,300")
         wait(for: index, toShow: "48.25")
 
-        app.buttons["Share and settings"].firstMatch.tap()
+        app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Reset to defaults"].waitForExistence(timeout: 10))
-        keepPicture("menu")
+        XCTAssertTrue(anything(saying: "by Aymane ZBAKH").exists)
+        app.buttons["Dark"].tap()
+        sleep(1)
+        keepPicture("settings dark")
+        app.buttons["Automatic"].tap()
+        sleep(1)
+        keepPicture("settings")
         app.buttons["Reset to defaults"].tap()
         wait(for: payload, toShow: "15,000")
         app.buttons["Undo"].tap()
@@ -67,7 +76,7 @@ final class UsingTheAppTests: XCTestCase {
 
         XCUIDevice.shared.orientation = .landscapeLeft
         app.tabBars.buttons["Result"].tap()
-        XCTAssertTrue(anything(saying: "Over the takeoff limit by").waitForExistence(timeout: 10))
+        XCTAssertTrue(anything(saying: "Over today's limit by").waitForExistence(timeout: 10))
         keepPicture("landscape")
         XCUIDevice.shared.orientation = .portrait
     }
