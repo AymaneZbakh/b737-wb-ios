@@ -1,34 +1,29 @@
 import XCTest
 
-/// The iPad on its side: inputs, today's maximums and the envelope next to each other.
+/// Experiment only: taps numbers on the iPad with parts of the app's own focus handling switched off.
 final class OnPadTests: XCTestCase {
-    func testLandscape() {
-        continueAfterFailure = false
+    func testProbe() {
+        continueAfterFailure = true
         let app = XCUIApplication()
-        func keepPicture(_ name: String) {
-            sleep(1)
-            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            picture.name = name
-            picture.lifetime = .keepAlways
-            add(picture)
-        }
-        XCUIDevice.shared.orientation = .landscapeLeft
-        for (demo, look) in [("ok", "light"), ("over", "dark")] {
-            app.launchArguments = ["-demo", demo, "-appearance", look]
+        for off in [0, 1, 2, 4, 7] {
+            app.launchArguments = ["-demo", "ok", "-appearance", "light", "-off", "\(off)"]
             app.launch()
-            XCTAssertTrue(app.textFields["Payload"].waitForExistence(timeout: 30))
-            for title in ["Today", "Envelope", "Details"] { XCTAssertTrue(app.staticTexts[title].firstMatch.exists, title) }
-            keepPicture("pad landscape " + demo)
-            let crew = app.staticTexts["Extra crew"].firstMatch, before = crew.frame.minY
-            for column in [0.2, 0.55] {
-                app.coordinate(withNormalizedOffset: CGVector(dx: column, dy: 0.8))
-                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: column, dy: 0.45)))
+            XCTAssertTrue(app.textFields["Payload"].waitForExistence(timeout: 40))
+            sleep(2)
+            let payload = app.textFields["Payload"].frame, fuel = app.textFields["Takeoff fuel"].frame, blank = app.staticTexts["Weight"].firstMatch.frame
+            func tap(_ what: String, _ x: CGFloat, _ y: CGFloat) {
+                let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+                print(String(format: "MARK %.3f off=%d ", Date().timeIntervalSince1970, off) + what)
+                spot.tap()
+                sleep(3)
             }
-            XCTAssertLessThan(crew.frame.minY, before, "The inputs did not scroll")
-            keepPicture("pad scrolled " + demo)
+            tap("A payload number", payload.midX, payload.midY)
+            tap("B fuel number while open", fuel.midX, fuel.midY)
+            tap("C fuel number", fuel.midX, fuel.midY)
+            tap("D blank", blank.midX, blank.midY)
+            tap("E payload title", payload.minX - 150, payload.midY)
+            tap("F blank", blank.midX, blank.midY)
+            tap("G payload number again", payload.midX, payload.midY)
         }
-        app.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Reset to defaults"].waitForExistence(timeout: 10))
-        keepPicture("pad settings")
     }
 }

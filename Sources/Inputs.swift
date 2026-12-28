@@ -17,7 +17,7 @@ struct FieldRow: View {
     @State private var text = ""
     @ScaledMetric(relativeTo: .title3) private var pill = 146
 
-    private var on: Bool { focus == field }
+    private var on: Bool { Probe.off & 4 == 0 && focus == field }
     private var quiet: Color { alert ? Color.white : Color.secondary }
 
     var body: some View {
@@ -49,9 +49,9 @@ struct FieldRow: View {
         .tint(Color.brandText)
         .row(alert: alert)
         .id(field)
-        .onTapGesture { focus = field }
+        .modifier(RowTap { focus = field })
         .onAppear { text = shown }
-        .onChange(of: text) { if on { value = parseNumber(text, decimal: decimal) } }
+        .onChange(of: text) { if focus == field { value = parseNumber(text, decimal: decimal) } }
         .onChange(of: on) { text = shown }
         .onChange(of: value) { if !on { text = shown } }
     }

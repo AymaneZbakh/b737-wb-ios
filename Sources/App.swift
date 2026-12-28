@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct B737WBApp: App {
+    init() { Probe.start() }
     var body: some Scene {
         WindowGroup { RootView() }
     }
@@ -42,7 +43,7 @@ struct RootView: View {
         // Select the whole number when a field is tapped, so typing replaces it.
         .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
             let field = note.object as? UITextField
-            DispatchQueue.main.async { field?.selectAll(nil) }
+            if Probe.off & 2 == 0 { DispatchQueue.main.async { Probe.log("selectAll"); field?.selectAll(nil) } }
         }
         .task(id: toast) {
             guard let shown = toast else { return }
