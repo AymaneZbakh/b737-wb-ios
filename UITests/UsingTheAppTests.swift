@@ -66,6 +66,7 @@ final class UsingTheAppTests: XCTestCase {
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Reset to defaults"].waitForExistence(timeout: 10))
         XCTAssertTrue(anything(saying: "by Aymane ZBAKH").exists)
+        XCTAssertFalse(anything(saying: "Royal Air Maroc").exists)
         app.buttons["Dark"].tap()
         sleep(1)
         keepPicture("settings dark")
@@ -79,6 +80,23 @@ final class UsingTheAppTests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         keepPicture("inputs lower half")
+
+        app.terminate()
+        app.launchArguments = ["-demo", "ok", "-appearance", "dark"]
+        app.launch()
+        XCTAssertTrue(payload.waitForExistence(timeout: 30))
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        keepPicture("dark inputs scrolled")
+        app.tabBars.buttons["Result"].tap()
+        XCTAssertTrue(anything(saying: "Max takeoff weight today").waitForExistence(timeout: 10))
+        app.swipeUp(velocity: .slow)
+        sleep(1)
+        keepPicture("dark result scrolled")
+        app.terminate()
+        app.launchArguments = ["-demo", "over", "-appearance", "light"]
+        app.launch()
+        XCTAssertTrue(payload.waitForExistence(timeout: 30))
 
         XCUIDevice.shared.orientation = .landscapeLeft
         app.tabBars.buttons["Result"].tap()

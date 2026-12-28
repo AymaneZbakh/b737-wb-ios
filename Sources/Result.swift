@@ -60,19 +60,17 @@ struct PadView: View {
     @FocusState private var focus: Field?
 
     var body: some View {
-        VStack(spacing: 0) {
-            bar.padding(.horizontal, 4)
-            GeometryReader { geo in
-                HStack(alignment: .top, spacing: 20) {
-                    ScrollView { InputList(flight: $flight, balance: balance, focus: $focus).padding(.bottom, 24) }
-                        .scrollDismissesKeyboard(.interactively)
-                        .frame(width: min(420, max(320, geo.size.width * 0.42)))
-                    ScrollView { results(wide: geo.size.width > 1000).padding(.bottom, 24) }
-                }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, 20)
+        GeometryReader { geo in
+            HStack(alignment: .top, spacing: 20) {
+                ScrollView { InputList(flight: $flight, balance: balance, focus: $focus).padding(.bottom, 24) }
+                    .scrollDismissesKeyboard(.interactively)
+                    .frame(width: min(420, max(320, geo.size.width * 0.42)))
+                ScrollView { results(wide: geo.size.width > 1000).padding(.bottom, 24) }
             }
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, 20)
         }
+        .pinnedBar { bar.padding(.horizontal, 4) }
         .background(Color.base)
     }
 

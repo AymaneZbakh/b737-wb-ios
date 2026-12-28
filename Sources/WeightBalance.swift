@@ -212,7 +212,7 @@ struct Balance {
         func yes(_ v: Bool) -> String { v ? "YES" : "NO" }
         let f = flight
         let rows: [[String]] = [
-            ["Weight And Balance B737 - Royal Air Maroc Report"],
+            ["Weight And Balance B737 Report"],
             ["Date", date.formatted(date: .numeric, time: .standard)], ["Aircraft Type", f.aircraftType.rawValue],
             ["Limitation of the Day (Bottleneck)", limitingFactor.rawValue], [""],
             ["INPUTS"], ["DOW (2/4 Config)", k(f.dow)], ["DOI", "\(f.doi)"], ["Extra Pilots", "\(f.extraPilots)"],

@@ -38,12 +38,11 @@ extension View {
 
     /// Keeps a bar above scrolling content, which fades out under it.
     @ViewBuilder func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        let content = bar()
+        let content = bar().background { TopFade() }
         if #available(iOS 26.0, *) {
-            // A clean edge, so scrolled text never shows through behind the clock.
-            scrollEdgeEffectStyle(.hard, for: .top).safeAreaBar(edge: .top, spacing: 0) { content }
+            scrollEdgeEffectStyle(.soft, for: .all).safeAreaBar(edge: .top, spacing: 0) { content }
         } else {
-            safeAreaInset(edge: .top, spacing: 0) { content.background(.bar) }
+            safeAreaInset(edge: .top, spacing: 0) { content }
         }
     }
 
@@ -63,6 +62,19 @@ extension View {
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .background { if alert { Color.brand } }
             .contentShape(Rectangle())
+    }
+}
+
+/// Lets content melt into the page as it slides under the top bar: nearly gone behind the clock, clear just below the bar.
+struct TopFade: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: .base.opacity(0.95), location: 0), .init(color: .base.opacity(0.85), location: 0.4),
+                               .init(color: .base.opacity(0.45), location: 0.75), .init(color: .base.opacity(0), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .padding(.bottom, -14)
+            .ignoresSafeArea(edges: [.top, .horizontal])
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

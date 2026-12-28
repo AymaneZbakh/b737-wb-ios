@@ -73,7 +73,6 @@ struct SettingsView: View {
                 LogoTile(size: 58)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("B737 W&B").font(.headline)
-                    Text("Royal Air Maroc, 737-800 Ops").font(.subheadline).foregroundStyle(.secondary)
                     Text("Version \(version)").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
