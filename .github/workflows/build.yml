@@ -1,55 +1,103 @@
 name: Build IPA
-# Everything runs on one Mac, and only when asked.
 on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  build:
-    name: Build and check
+  test:
+    name: Test against V2
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: brew install --quiet xcodegen && xcodegen generate
-      - name: Choose simulators
-        run: |
-          python3 .github/simulator.py "iPhone 17" iPhone | sed s/SIM/PHONE/ >> "$GITHUB_ENV"
-          python3 .github/simulator.py "iPad Air 11" "iPad Pro 11" iPad | sed s/SIM/PAD/ >> "$GITHUB_ENV"
-      - name: Build the IPA
+      - run: python3 .github/simulator.py "iPhone 17" iPhone >> "$GITHUB_ENV"
+      - name: Test
         run: |
           set -o pipefail
-          xcodebuild build -project B737WB.xcodeproj -scheme B737WB -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath device CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|BUILD" || { tail -40 build.log; exit 1; }
-          mkdir Payload
-          cp -R device/Build/Products/Release-iphoneos/B737WB.app Payload/
-          zip -qry B737-WB.ipa Payload
-          lipo -info Payload/B737WB.app/B737WB
-      - name: Build the checks
+          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBTests -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: |Test Case|Executed|failed" || { tail -60 test.log; exit 1; }
+
+  use:
+    name: Use the app (${{ matrix.device }})
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {device: iPhone, names: '"iPhone 17" iPhone', tests: UsingTheAppTests}
+          - {device: iPad, names: '"iPad Air 11" "iPad Pro 11" iPad', tests: OnPadTests}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: python3 .github/simulator.py ${{ matrix.names }} >> "$GITHUB_ENV"
+      - name: Use it as a person would
         run: |
           set -o pipefail
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          (xcrun simctl boot "$PHONE"; xcrun simctl boot "$PAD") &
-          xcodebuild build-for-testing -project B737WB.xcodeproj -scheme B737WB -destination "id=$PHONE" -derivedDataPath build 2>&1 | tee tests.log | grep -E "error:|BUILD" || { tail -40 tests.log; exit 1; }
-      - name: Run them on iPhone and iPad
-        run: |
-          set +e # a failed check must still print its reason and let the other one finish
-          mkdir -p shots
-          check() { # name, simulator, tests to run
-            name=$1 sim=$2; shift 2
-            xcodebuild test-without-building -project B737WB.xcodeproj -scheme B737WB "$@" -destination "id=$sim" -derivedDataPath build -resultBundlePath "$name.xcresult" > "$name.log" 2>&1
-            code=$?
-            grep -E "error:|Test Case.*(passed|failed)|Executed" "$name.log" | sed "s/^/$name: /"
-            [ $code = 0 ] || tail -40 "$name.log"
-            xcrun xcresulttool export attachments --path "$name.xcresult" --output-path "shots/$name"
-            return $code
-          }
-          check iPhone "$PHONE" -only-testing:B737WBTests -only-testing:B737WBUITests/UsingTheAppTests & phone=$!
-          check iPad "$PAD" -only-testing:B737WBUITests/OnPadTests & pad=$!
-          wait $phone; a=$?; wait $pad; b=$?
-          [ $a = 0 ] && [ $b = 0 ]
+          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBUITests/${{ matrix.tests }} -destination "id=$SIM" -derivedDataPath build -resultBundlePath use.xcresult 2>&1 | tee use.log | grep -E "error:|Test Case|Executed|failed" || { tail -60 use.log; exit 1; }
+      - if: always()
+        run: xcrun xcresulttool export attachments --path use.xcresult --output-path shots
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: screenshots, path: shots, retention-days: 7}
-      # Only reached when every check passed.
+        with: {name: 'screenshots-use-${{ matrix.device }}', path: shots}
+
+  screenshots:
+    name: Screenshots (${{ matrix.device }})
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {device: iPhone, names: '"iPhone 17" iPhone', pages: inputs result}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: python3 .github/simulator.py ${{ matrix.names }} >> "$GITHUB_ENV"
+      - name: Take screenshots
+        run: |
+          set -o pipefail
+          xcrun simctl boot "$SIM" &
+          xcodebuild build -project B737WB.xcodeproj -scheme B737WB -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|BUILD" || { tail -40 build.log; exit 1; }
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/B737WB.app
+          mkdir shots
+          for look in light dark; do for demo in ok over; do for page in ${{ matrix.pages }}; do
+            xcrun simctl launch --terminate-running-process "$SIM" com.zbakh.b737wb -appearance $look -demo $demo -page $page
+            sleep 5
+            xcrun simctl io "$SIM" screenshot "shots/${{ matrix.device }}-$look-$demo-$page.png"
+          done; done; done
       - uses: actions/upload-artifact@v4
-        with: {name: B737-WB-ipa, path: B737-WB.ipa, if-no-files-found: error, retention-days: 7}
+        with: {name: 'screenshots-${{ matrix.device }}', path: shots, if-no-files-found: error}
+
+  device:
+    name: Build for iPhone and iPad
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build -project B737WB.xcodeproj -scheme B737WB -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|BUILD" || { tail -40 build.log; exit 1; }
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/B737WB.app Payload/
+          zip -qry B737-WB.ipa Payload
+          lipo -info Payload/B737WB.app/B737WB
+      - uses: actions/upload-artifact@v4
+        with: {name: unchecked-build, path: B737-WB.ipa, if-no-files-found: error, retention-days: 1}
+
+  release:
+    name: Release the IPA
+    needs: [test, use, device]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: unchecked-build}
+      - uses: actions/upload-artifact@v4
+        with: {name: B737-WB-ipa, path: B737-WB.ipa, if-no-files-found: error}
