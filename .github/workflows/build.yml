@@ -35,6 +35,8 @@ jobs:
           xcodebuild build-for-testing -project B737WB.xcodeproj -scheme B737WB -destination "id=$PHONE" -derivedDataPath build 2>&1 | tee tests.log | grep -E "error:|BUILD" || { tail -40 tests.log; exit 1; }
       - name: Run them on iPhone and iPad
         run: |
+          set +e # a failed check must still print its reason and let the other one finish
+          mkdir -p shots
           check() { # name, simulator, tests to run
             name=$1 sim=$2; shift 2
             xcodebuild test-without-building -project B737WB.xcodeproj -scheme B737WB "$@" -destination "id=$sim" -derivedDataPath build -resultBundlePath "$name.xcresult" > "$name.log" 2>&1
