@@ -67,8 +67,12 @@ final class OnPadTests: XCTestCase {
             XCTAssertTrue(app.buttons["Payload"].waitForExistence(timeout: 30))
             for title in ["Today", "Envelope", "Details"] { XCTAssertTrue(app.staticTexts[title].firstMatch.exists, title) }
             keepPicture("pad landscape " + demo)
-            app.staticTexts["Extra crew"].firstMatch.swipeUp(velocity: .slow)
-            app.staticTexts["Today"].firstMatch.swipeUp(velocity: .slow)
+            let crew = app.staticTexts["Extra crew"].firstMatch, before = crew.frame.minY
+            for column in [0.2, 0.55] {
+                app.coordinate(withNormalizedOffset: CGVector(dx: column, dy: 0.8))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: column, dy: 0.45)))
+            }
+            XCTAssertLessThan(crew.frame.minY, before, "The inputs did not scroll")
             keepPicture("pad scrolled " + demo)
         }
         app.buttons["Settings"].firstMatch.tap()

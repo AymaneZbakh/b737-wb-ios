@@ -37,22 +37,21 @@ extension View {
     }
 
     /// Keeps a bar above scrolling content, which fades out under it.
-    @ViewBuilder func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        let content = bar().background { TopFade() }
-        if #available(iOS 26.0, *) {
-            scrollEdgeEffectStyle(.soft, for: .all).safeAreaBar(edge: .top, spacing: 0) { content }
-        } else {
-            safeAreaInset(edge: .top, spacing: 0) { content }
-        }
+    func pinnedBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        calmEdges().modifier(FloatingBar(edge: .top, bar: bar()))
     }
 
     /// Keeps the live result above the tab bar or the keyboard.
-    @ViewBuilder func floatingFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
-        let content = footer()
+    func floatingFooter<Footer: View>(@ViewBuilder _ footer: () -> Footer) -> some View {
+        modifier(FloatingBar(edge: .bottom, bar: footer()))
+    }
+
+    /// iOS turns its own edge effect dark when something red scrolls under it, even in light mode. The app draws the top fade itself.
+    @ViewBuilder private func calmEdges() -> some View {
         if #available(iOS 26.0, *) {
-            safeAreaBar(edge: .bottom, spacing: 0) { content }
+            scrollEdgeEffectHidden(true, for: .top).scrollEdgeEffectStyle(.soft, for: .bottom)
         } else {
-            safeAreaInset(edge: .bottom, spacing: 0) { content }
+            self
         }
     }
 
@@ -65,14 +64,29 @@ extension View {
     }
 }
 
-/// Lets content melt into the page as it slides under the top bar: nearly gone behind the clock, clear just below the bar.
-struct TopFade: View {
+private struct FloatingBar<Bar: View>: ViewModifier {
+    let edge: VerticalEdge
+    let bar: Bar
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: edge, spacing: 0) {
+            // Always in the page's own light or dark look, whatever scrolls underneath.
+            bar.background { EdgeFade(edge: edge) }.environment(\.colorScheme, scheme)
+        }
+    }
+}
+
+/// Lets content melt into the page as it slides under a bar: nearly gone at the edge of the screen, clear just past the bar.
+struct EdgeFade: View {
+    let edge: VerticalEdge
+
     var body: some View {
         LinearGradient(stops: [.init(color: .base.opacity(0.95), location: 0), .init(color: .base.opacity(0.85), location: 0.4),
                                .init(color: .base.opacity(0.45), location: 0.75), .init(color: .base.opacity(0), location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-            .padding(.bottom, -14)
-            .ignoresSafeArea(edges: [.top, .horizontal])
+                       startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
+            .padding(edge == .top ? .bottom : .top, -14)
+            .ignoresSafeArea(edges: edge == .top ? [.top, .horizontal] : [.bottom, .horizontal])
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
