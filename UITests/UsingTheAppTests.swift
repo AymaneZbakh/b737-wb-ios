@@ -64,5 +64,11 @@ final class UsingTheAppTests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         keepPicture("inputs lower half")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.tabBars.buttons["Result"].tap()
+        XCTAssertTrue(anything(saying: "Over the takeoff limit by").waitForExistence(timeout: 10))
+        keepPicture("landscape")
+        XCUIDevice.shared.orientation = .portrait
     }
 }

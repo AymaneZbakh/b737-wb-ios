@@ -10,7 +10,7 @@ struct CSVFile: Transferable {
     }
 }
 
-/// Logo, name and menu. Always black, so the white status bar stays readable.
+/// Logo, name and menu. Always red, so the white status bar stays readable.
 struct TopBar: View {
     let balance: Balance
     @Binding var appearance: Appearance
@@ -20,10 +20,10 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            Logo().frame(height: 34)
+            Logo().frame(height: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text("B737 W&B").font(.title3.weight(.bold))
-                Text("Royal Air Maroc").font(.caption).foregroundStyle(.white.opacity(0.75))
+                Text("Royal Air Maroc").font(.caption).foregroundStyle(.white.opacity(0.9))
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -38,7 +38,7 @@ struct TopBar: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
-        .background { Color.black.ignoresSafeArea(edges: [.top, .horizontal]) }
+        .background { Color.brand.ignoresSafeArea(edges: [.top, .horizontal]) }
         .environment(\.colorScheme, .dark)
     }
 

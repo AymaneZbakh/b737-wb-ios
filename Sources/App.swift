@@ -48,7 +48,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private func content(_ balance: Balance) -> some View {
-        if width == .regular {
+        if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
             PadView(flight: $flight, balance: balance, bar: bar(balance))
         } else {
             TabView(selection: $page) {

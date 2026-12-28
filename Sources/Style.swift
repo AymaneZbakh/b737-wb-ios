@@ -5,12 +5,11 @@ extension Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
     }
 
-    static let brand = Color(red: 0.8, green: 0, blue: 0.098)
+    static let brand = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
     /// Red that stays readable as text on both white and black.
-    static let brandText = pair(UIColor(red: 0.76, green: 0, blue: 0.094, alpha: 1), UIColor(red: 1, green: 0.35, blue: 0.39, alpha: 1))
-    static let base = pair(UIColor(white: 0.945, alpha: 1), .black)
-    static let card = pair(.white, UIColor(white: 0.11, alpha: 1))
-    static let tile = pair(UIColor(white: 0.945, alpha: 1), UIColor(white: 0.18, alpha: 1))
+    static let brandText = pair(UIColor(red: 200 / 255, green: 16 / 255, blue: 46 / 255, alpha: 1), UIColor(red: 1, green: 0.42, blue: 0.47, alpha: 1))
+    static let base = pair(.white, .black)
+    static let tile = pair(UIColor(white: 0.945, alpha: 1), UIColor(white: 0.16, alpha: 1))
 }
 
 extension View {
@@ -29,79 +28,78 @@ extension View {
         }
     }
 
-    func card() -> some View {
-        padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    /// One line of a list: solid red when something is wrong, grey while it is being edited.
+    func row(alert: Bool = false, editing: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .background { if alert { shape.fill(Color.brand) } else if editing { shape.fill(Color.tile) } }
+            .overlay { if alert && editing { shape.strokeBorder(Color.primary, lineWidth: 2) } }
     }
 }
 
-/// The weight and balance envelope with a centre of gravity point. Same mark as the app icon.
+/// Hairline between two lines of a list.
+struct Line: View {
+    var body: some View { Divider().padding(.horizontal, 12) }
+}
+
+struct Heading: View {
+    let title: String
+
+    var body: some View {
+        Text(title).font(.title3.weight(.bold)).padding(.horizontal, 12).padding(.top, 20).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// An aircraft balanced on a point, cut into bands like the Ma paie tail fin. Same mark as the app icon.
 struct Logo: View {
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height, line = w * 0.075
-            let envelope = Path { p in
-                p.move(to: CGPoint(x: line, y: h - line))
-                p.addLine(to: CGPoint(x: w * 0.19, y: line))
-                p.addLine(to: CGPoint(x: w - line, y: line))
-                p.addLine(to: CGPoint(x: w * 0.74, y: h - line))
+            let s = geo.size.width / 174
+            let mark = Path { p in
+                p.addLines([CGPoint(x: 167, y: 54), CGPoint(x: 200, y: 54), CGPoint(x: 195, y: 102), CGPoint(x: 132, y: 102)])
+                p.closeSubpath()
+                p.move(to: CGPoint(x: 72, y: 121))
+                p.addLine(to: CGPoint(x: 211, y: 121))
+                p.addCurve(to: CGPoint(x: 166, y: 149), control1: CGPoint(x: 200, y: 138), control2: CGPoint(x: 186, y: 149))
+                p.addLine(to: CGPoint(x: 72, y: 149))
+                p.addCurve(to: CGPoint(x: 43, y: 138), control1: CGPoint(x: 54, y: 149), control2: CGPoint(x: 43, y: 144))
+                p.addCurve(to: CGPoint(x: 72, y: 121), control1: CGPoint(x: 43, y: 130), control2: CGPoint(x: 56, y: 121))
+                p.closeSubpath()
+                p.addLines([CGPoint(x: 119, y: 168), CGPoint(x: 156, y: 205), CGPoint(x: 82, y: 205)])
                 p.closeSubpath()
             }
+            .applying(CGAffineTransform(scaleX: s, y: s).translatedBy(x: -40, y: -51))
             ZStack {
-                envelope.fill(.white.opacity(0.2))
-                envelope.stroke(.white, style: StrokeStyle(lineWidth: line, lineJoin: .round))
-                Circle().fill(.white).frame(width: w * 0.4).position(x: w * 0.49, y: h * 0.5)
-                Circle().fill(Color.brand).frame(width: w * 0.26).position(x: w * 0.49, y: h * 0.5)
+                mark.fill(.white)
+                mark.stroke(.white, style: StrokeStyle(lineWidth: 6 * s, lineJoin: .round))
             }
         }
-        .aspectRatio(1.05, contentMode: .fit)
+        .aspectRatio(174 / 157, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
 
-/// Black panel with a red glow. Turns red when a limit is exceeded, blending into the black top bar on iPhone.
-struct Panel: View {
-    var alarm = false
-    var bleed = false
-
-    private let bright = Color(red: 0.84, green: 0, blue: 0.11), deep = Color(red: 0.6, green: 0, blue: 0.07)
-
-    var body: some View {
-        ZStack {
-            Color.black
-            if alarm {
-                LinearGradient(colors: bleed ? [.black, bright, bright, deep] : [bright, deep], startPoint: .top, endPoint: .bottom)
-            } else {
-                EllipticalGradient(colors: [Color.brand, Color.brand.opacity(0.4), .clear], center: .bottomTrailing, startRadiusFraction: 0, endRadiusFraction: 0.95)
-            }
-        }
-    }
-}
-
-/// Holds the headline content: edge to edge on iPhone, a rounded card on iPad.
-struct Hero<Content: View>: View {
-    var alarm = false
-    var bleed: Bool
+/// Solid red band under the top bar, edge to edge.
+struct Band<Content: View>: View {
+    /// Keeps the red going when the page is pulled down.
+    var pulls = true
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: bleed ? 0 : 28, bottomLeadingRadius: 32, bottomTrailingRadius: 32, topTrailingRadius: bleed ? 0 : 28, style: .continuous)
         content
+            .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.top, bleed ? 8 : 20)
-            .padding(.bottom, 20)
-            .background { Panel(alarm: alarm, bleed: bleed).clipShape(shape) }
+            .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 18)
+            .background(Color.brand, ignoresSafeAreaEdges: .horizontal)
             .background(alignment: .top) {
-                // Keeps the black going when the page is pulled down.
-                if bleed { Color.black.frame(height: 900).offset(y: -899) }
+                if pulls { Color.brand.ignoresSafeArea(edges: .horizontal).frame(height: 900).offset(y: -899) }
             }
             .environment(\.colorScheme, .dark)
     }
 }
 
-/// A two-way switch: a red lens sliding inside a glass capsule.
+/// A two-way switch: a white lens sliding inside a glass capsule.
 struct GlassSwitch<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
@@ -117,13 +115,13 @@ struct GlassSwitch<Value: Hashable>: View {
                 } label: {
                     Text(title(option))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .foregroundStyle(on ? Color.brand : Color.white)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .background {
-                    if on { Capsule().fill(Color.brand).matchedGeometryEffect(id: "lens", in: space) }
+                    if on { Capsule().fill(.white).matchedGeometryEffect(id: "lens", in: space) }
                 }
                 .accessibilityAddTraits(on ? .isSelected : [])
             }

@@ -1,29 +1,27 @@
 import SwiftUI
 
 struct WeightPoint: Identifiable {
-    let id: String
+    let id: String, name: String
     let weight: Int, limit: Int
     let index: Double
     let ok: Bool, inside: Bool
 
     var fine: Bool { ok && inside }
-
-    /// How much of the limit is used, from 0 to 1.
-    var share: CGFloat { limit > 0 ? min(1, max(0, CGFloat(weight) / CGFloat(limit))) : 1 }
 }
 
 extension Balance {
     var points: [WeightPoint] {
-        [WeightPoint(id: "ZFW", weight: zfw, limit: flight.mzfw, index: zfwIndex, ok: zfwOk, inside: zfwInside),
-         WeightPoint(id: "TOW", weight: tow, limit: flight.mtow, index: towIndex, ok: towOk, inside: towInside),
-         WeightPoint(id: "LW", weight: lw, limit: flight.mlw, index: lwIndex, ok: lwOk, inside: lwInside)]
+        [WeightPoint(id: "ZFW", name: "Zero fuel", weight: zfw, limit: flight.mzfw, index: zfwIndex, ok: zfwOk, inside: zfwInside),
+         WeightPoint(id: "TOW", name: "Takeoff", weight: tow, limit: flight.mtow, index: towIndex, ok: towOk, inside: towInside),
+         WeightPoint(id: "LW", name: "Landing", weight: lw, limit: flight.mlw, index: lwIndex, ok: lwOk, inside: lwInside)]
     }
 }
 
-/// Solid red for a limit exceeded, red outline for a caution.
+/// Solid red for a limit exceeded, an outline for a caution.
 struct IssueRow: View {
     let issue: Issue
-    var onPanel = false
+    /// On the red band, where a caution has to be white.
+    var onRed = false
 
     var body: some View {
         let over = issue.level == .over, shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -32,53 +30,70 @@ struct IssueRow: View {
             .foregroundStyle(ink)
             .padding(.horizontal, 14).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { if over { shape.fill(onPanel ? Color.white : Color.brand) } }
-            .overlay { if !over { shape.strokeBorder(ink.opacity(onPanel ? 0.8 : 1), lineWidth: 1.5) } }
+            .background { if over { shape.fill(Color.brand) } }
+            .overlay { if !over { shape.strokeBorder(ink, lineWidth: 1.5) } }
     }
 
-    private var ink: Color {
-        switch issue.level {
-        case .over: onPanel ? Color.brand : Color.white
-        case .caution: onPanel ? Color.white : Color.brandText
-        }
-    }
+    private var ink: Color { issue.level == .over || onRed ? Color.white : Color.brandText }
 }
 
+/// The answer, on the red band. Turns into a white box with red figures when a limit is exceeded.
 struct ResultHero: View {
     let balance: Balance
-    let bleed: Bool
+    var wide = false
+
+    private var over: Bool { balance.status == .over }
 
     var body: some View {
-        let over = balance.status == .over
-        Hero(alarm: over, bleed: bleed) {
-            VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(balance.room < 0 ? "Over the takeoff limit by" : "Room left before the limit").font(.subheadline)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(num(abs(balance.room)))
-                            .font(.system(size: 60, weight: .bold)).monospacedDigit()
-                            .minimumScaleFactor(0.6).lineLimit(1)
-                            .contentTransition(.numericText())
-                        Text("kg").font(.title2.weight(.semibold)).opacity(0.8)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                if balance.issues.isEmpty {
-                    Label("Within limits", systemImage: "checkmark.circle.fill").font(.headline)
-                } else {
-                    ForEach(balance.issues) { IssueRow(issue: $0, onPanel: true) }
-                }
-                Text(balance.limitExplanation).font(.subheadline).opacity(0.85).fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(.white)
+        Band(pulls: !wide) {
+            arranged
+                .foregroundStyle(over ? Color.brand : Color.white)
+                .padding(over ? 16 : 0)
+                .background { if over { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white) } }
+                .environment(\.colorScheme, over ? .light : .dark)
         }
         .animation(.snappy, value: balance.status)
+    }
+
+    @ViewBuilder private var arranged: some View {
+        if wide {
+            HStack(alignment: .center, spacing: 32) { figure.fixedSize(); details }
+        } else {
+            VStack(alignment: .leading, spacing: 10) { figure; details }
+        }
+    }
+
+    private var figure: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(balance.room < 0 ? "Over the takeoff limit by" : "Room left before the limit").font(.subheadline.weight(.medium))
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(num(abs(balance.room)))
+                    .font(.system(size: 58, weight: .bold)).monospacedDigit()
+                    .minimumScaleFactor(0.6).lineLimit(1)
+                    .contentTransition(.numericText())
+                Text("kg").font(.title2.weight(.semibold))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if balance.issues.isEmpty {
+                Label("Within limits", systemImage: "checkmark.circle.fill").font(.headline)
+            } else {
+                ForEach(balance.issues) { IssueRow(issue: $0, onRed: !over) }
+            }
+            Text(balance.limitExplanation).font(.subheadline).foregroundStyle(over ? Color.black : Color.white)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 // MARK: Envelope
 
-struct EnvelopeCard: View {
+struct EnvelopeSection: View {
     let balance: Balance
     var height: CGFloat = 280
     @State private var picked = "TOW"
@@ -86,20 +101,16 @@ struct EnvelopeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) { title; Spacer(); readout }
-                VStack(alignment: .leading) { title; readout }
+                HStack(alignment: .firstTextBaseline, spacing: 0) { Heading(title: "Envelope"); Spacer(minLength: 0); readout }
+                VStack(alignment: .leading, spacing: 0) { Heading(title: "Envelope"); readout }
             }
-            EnvelopeChart(balance: balance, picked: $picked).frame(height: height)
+            EnvelopeChart(balance: balance, picked: $picked).frame(height: height).padding(.horizontal, 12)
         }
-        .padding(4)
-        .card()
     }
-
-    private var title: some View { Text("Envelope").font(.headline).accessibilityAddTraits(.isHeader) }
 
     @ViewBuilder private var readout: some View {
         if let p = balance.points.first(where: { $0.id == picked }) {
-            Text("\(p.id) \(kg(p.weight)), index \(fixed2(p.index))").font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(.secondary)
+            Text("\(p.id) \(kg(p.weight)), index \(fixed2(p.index))").font(.subheadline.weight(.medium).monospacedDigit()).foregroundStyle(.secondary).padding(.horizontal, 12)
         }
     }
 }
@@ -182,8 +193,8 @@ struct EnvelopeChart: View {
         for (p, at) in marks.filter({ $0.0.fine }) + marks.filter({ !$0.0.fine }) {
             let color = p.fine ? Color.primary : Color.brandText, on = p.id == picked, r: CGFloat = on ? 7 : 5.5
             let dot = Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2))
-            c.fill(dot, with: .color(on ? color : .card))
-            c.stroke(dot, with: .color(on ? .card : color), lineWidth: 2.5)
+            c.fill(dot, with: .color(on ? color : .base))
+            c.stroke(dot, with: .color(on ? .base : color), lineWidth: 2.5)
         }
     }
 
@@ -197,55 +208,55 @@ struct EnvelopeChart: View {
 
 // MARK: Weights and availability
 
-struct WeightsCard: View {
+struct WeightList: View {
     let balance: Balance
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
+            Heading(title: "Weights")
             ForEach(balance.points) { p in
-                let bad = !p.fine
-                VStack(spacing: 6) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(p.id).font(.headline)
-                        Text(num(p.weight)).font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(p.ok ? Color.primary : Color.brandText)
-                        Text("of \(num(p.limit))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        Spacer(minLength: 4)
-                        if bad { Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(Color.brandText).accessibilityLabel("Limit exceeded") }
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.tile)
-                            Capsule().fill(p.ok ? Color.primary : Color.brandText)
-                                .frame(width: geo.size.width * p.share)
-                        }
-                    }
-                    .frame(height: 6)
-                    HStack {
-                        Text(p.weight > p.limit ? "\(kg(p.weight - p.limit)) over" : "\(kg(p.limit - p.weight)) left")
-                            .foregroundStyle(p.ok ? Color.secondary : Color.brandText)
-                        Spacer()
-                        Text("Index \(fixed2(p.index))\(p.inside ? "" : ", outside")").foregroundStyle(p.inside ? Color.secondary : Color.brandText)
-                    }
-                    .font(.footnote.weight(bad ? .semibold : .regular).monospacedDigit())
-                }
-                .accessibilityElement(children: .combine)
+                if p.id != "ZFW" { Line() }
+                WeightRow(point: p)
             }
         }
-        .padding(4)
-        .card()
     }
 }
 
-struct AvailableCard: View {
+struct WeightRow: View {
+    let point: WeightPoint
+
+    var body: some View {
+        let p = point
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(p.name)
+                Text(p.weight > p.limit ? "\(kg(p.weight - p.limit)) over \(num(p.limit))" : "\(kg(p.limit - p.weight)) left of \(num(p.limit))").font(note).foregroundStyle(quiet)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(kg(p.weight)).font(.title3.weight(.semibold).monospacedDigit())
+                Text("Index \(fixed2(p.index))\(p.inside ? "" : ", outside")").font(note).foregroundStyle(quiet)
+            }
+        }
+        .foregroundStyle(p.fine ? Color.primary : Color.white)
+        .row(alert: !p.fine)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var note: Font { .footnote.weight(point.fine ? .regular : .semibold).monospacedDigit() }
+    private var quiet: Color { point.fine ? Color.secondary : Color.white }
+}
+
+struct AvailableList: View {
     let balance: Balance
     @State private var open = false
 
     var body: some View {
         let b = balance
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Available today").font(.headline).accessibilityAddTraits(.isHeader)
-            row("Max payload", kg(b.maxPayload))
-            Divider()
+        VStack(alignment: .leading, spacing: 0) {
+            Heading(title: "Available today")
+            line("Max payload", kg(b.maxPayload)).row()
+            Line()
             DisclosureGroup(isExpanded: $open) {
                 VStack(spacing: 8) {
                     part("Tank capacity", b.tankCapacity, b.fuelLimit == .tank)
@@ -254,26 +265,25 @@ struct AvailableCard: View {
                 }
                 .padding(.top, 10)
             } label: {
-                row("Max fuel", kg(b.maxFuel), note: "Limited by " + (b.fuelLimit == .tank ? "tank capacity" : b.fuelLimit.rawValue))
+                line("Max fuel", kg(b.maxFuel), note: "Limited by " + (b.fuelLimit == .tank ? "tank capacity" : b.fuelLimit.rawValue))
             }
             .tint(Color.secondary)
-            Divider()
-            row("Corrected DOW", kg(b.dowCorrected))
-            Divider()
-            row("Corrected DOI", fixed2(b.doiCorrected))
+            .row()
+            Line()
+            line("Corrected DOW", kg(b.dowCorrected)).row()
+            Line()
+            line("Corrected DOI", fixed2(b.doiCorrected)).row()
         }
-        .padding(4)
-        .card()
     }
 
-    private func row(_ title: String, _ value: String, note: String? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+    private func line(_ title: String, _ value: String, note: String? = nil) -> some View {
+        HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                 if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 8)
-            Text(value).fontWeight(.semibold).monospacedDigit()
+            Text(value).font(.title3.weight(.semibold).monospacedDigit())
         }
         .foregroundStyle(Color.primary)
         .accessibilityElement(children: .combine)
@@ -294,14 +304,14 @@ struct ResultPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                ResultHero(balance: balance, bleed: true)
-                VStack(spacing: 14) {
-                    EnvelopeCard(balance: balance)
-                    WeightsCard(balance: balance)
-                    AvailableCard(balance: balance)
+            VStack(spacing: 0) {
+                ResultHero(balance: balance)
+                VStack(spacing: 0) {
+                    EnvelopeSection(balance: balance)
+                    WeightList(balance: balance)
+                    AvailableList(balance: balance)
                 }
-                .padding(.horizontal, 16).padding(.bottom, 14)
+                .padding(.horizontal, 8).padding(.bottom, 20)
             }
         }
         .background(Color.base)
@@ -309,7 +319,7 @@ struct ResultPage: View {
     }
 }
 
-/// iPad: inputs and result side by side.
+/// iPad: the answer always in view on top, inputs and result side by side below.
 struct PadView: View {
     @Binding var flight: Flight
     let balance: Balance
@@ -319,15 +329,16 @@ struct PadView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            ResultHero(balance: balance, wide: true)
             GeometryReader { geo in
-                HStack(alignment: .top, spacing: 16) {
-                    ScrollView { InputCards(flight: $flight, balance: balance, focus: $focus).padding(.vertical, 16) }
+                HStack(alignment: .top, spacing: 0) {
+                    ScrollView { InputList(flight: $flight, balance: balance, focus: $focus).padding(.horizontal, 8) }
                         .scrollDismissesKeyboard(.interactively)
-                        .frame(width: min(430, max(330, geo.size.width * 0.42)))
-                    ScrollView { results(wide: geo.size.width > 1000).padding(.vertical, 16) }
+                        .frame(width: min(440, max(330, geo.size.width * 0.44)))
+                    Divider().ignoresSafeArea(edges: .bottom)
+                    ScrollView { results(wide: geo.size.width > 1000).padding(.horizontal, 8).padding(.bottom, 20) }
                 }
                 .scrollIndicators(.hidden)
-                .padding(.horizontal, 20)
             }
         }
         .background(Color.base)
@@ -340,17 +351,16 @@ struct PadView: View {
     }
 
     @ViewBuilder private func results(wide: Bool) -> some View {
-        VStack(spacing: 14) {
-            ResultHero(balance: balance, bleed: false)
-            if wide {
-                HStack(alignment: .top, spacing: 14) {
-                    EnvelopeCard(balance: balance, height: 380)
-                    VStack(spacing: 14) { WeightsCard(balance: balance); AvailableCard(balance: balance) }
-                }
-            } else {
-                EnvelopeCard(balance: balance, height: 320)
-                WeightsCard(balance: balance)
-                AvailableCard(balance: balance)
+        if wide {
+            HStack(alignment: .top, spacing: 12) {
+                EnvelopeSection(balance: balance, height: 380)
+                VStack(spacing: 0) { WeightList(balance: balance); AvailableList(balance: balance) }
+            }
+        } else {
+            VStack(spacing: 0) {
+                EnvelopeSection(balance: balance, height: 320)
+                WeightList(balance: balance)
+                AvailableList(balance: balance)
             }
         }
     }
