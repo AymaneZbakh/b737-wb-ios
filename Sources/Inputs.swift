@@ -17,25 +17,42 @@ struct FieldRow: View {
     @State private var text = ""
     @ScaledMetric(relativeTo: .title3) private var pill = 146
 
-    private var on: Bool { focus == field }
-    private var quiet: Color { alert ? Color.white : Color.secondary }
+    @Environment(NumberPad.self) private var pad
+
+    private var on: Bool { NumberPad.needed ? pad.field == field : focus == field }
 
     var body: some View {
+        if NumberPad.needed {
+            line { padNumber }
+                .onTapGesture { withAnimation(.snappy(duration: 0.25)) { if on { pad.close() } else { openPad() } } }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(title)
+                .accessibilityValue(on ? pad.text : shown(editing: false))
+                .accessibilityHint(caption)
+                .accessibilityAddTraits(.isButton)
+                .id(field)
+        } else {
+            line { typedNumber }
+                .onTapGesture { focus = field }
+                .onAppear { text = shown(editing: on) }
+                .onChange(of: text) { if on { value = parseNumber(text, decimal: decimal) } }
+                .onChange(of: on) { text = shown(editing: on) }
+                .onChange(of: value) { if !on { text = shown(editing: false) } }
+                .id(field)
+        }
+    }
+
+    private func line<Number: View>(@ViewBuilder _ number: () -> Number) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                if !caption.isEmpty { Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(quiet) }
+                if !caption.isEmpty {
+                    Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(alert ? Color.white : Color.secondary)
+                }
             }
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                TextField("0", text: $text)
-                    .foregroundStyle(Color.primary)
-                    .font(.title3.weight(.semibold).monospacedDigit())
-                    .multilineTextAlignment(.trailing)
-                    .keyboardType(decimal ? .decimalPad : .numberPad)
-                    .focused($focus, equals: field)
-                    .accessibilityLabel(title)
-                    .accessibilityHint(caption)
+                number().font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(Color.primary)
                 // An empty unit still takes its space, so all numbers line up.
                 Text("kg").font(.subheadline).foregroundStyle(Color.secondary).opacity(unit.isEmpty ? 0 : 1).accessibilityHidden(true)
             }
@@ -48,18 +65,37 @@ struct FieldRow: View {
         .foregroundStyle(alert ? Color.white : Color.primary)
         .tint(Color.brandText)
         .row(alert: alert)
-        .id(field)
-        .onTapGesture { focus = field }
-        .onAppear { text = shown }
-        .onChange(of: text) { if on { value = parseNumber(text, decimal: decimal) } }
-        .onChange(of: on) { text = shown }
-        .onChange(of: value) { if !on { text = shown } }
     }
 
-    private var shown: String {
+    /// iPhone: the system's number keyboard.
+    private var typedNumber: some View {
+        TextField("0", text: $text)
+            .multilineTextAlignment(.trailing)
+            .keyboardType(decimal ? .decimalPad : .numberPad)
+            .focused($focus, equals: field)
+            .accessibilityLabel(title)
+            .accessibilityHint(caption)
+    }
+
+    /// iPad: plain text, written by the app's own pad.
+    private var padNumber: some View {
+        let number = on ? pad.text : shown(editing: false)
+        return Text(number.isEmpty ? "0" : number)
+            .opacity(number.isEmpty ? 0.35 : 1)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 3)
+            .background { if on && pad.selected { RoundedRectangle(cornerRadius: 5).fill(Color.brandText.opacity(0.3)) } }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private func openPad() {
+        pad.open(field, title: title, decimal: decimal, text: shown(editing: true)) { value = $0 }
+    }
+
+    private func shown(editing: Bool) -> String {
         if value == 0 { return "" }
-        if decimal { return value.formatted(.number.precision(.fractionLength(0...2)).grouping(on ? .never : .automatic)) }
-        return on ? String(Int(value)) : num(Int(value))
+        if decimal { return value.formatted(.number.precision(.fractionLength(0...2)).grouping(editing ? .never : .automatic)) }
+        return editing ? String(Int(value)) : num(Int(value))
     }
 }
 
@@ -227,6 +263,7 @@ struct InputsPage: View {
     let bar: TopBar
     let showResult: () -> Void
     @FocusState private var focus: Field?
+    @Environment(NumberPad.self) private var pad
 
     var body: some View {
         ScrollViewReader { page in
@@ -234,8 +271,8 @@ struct InputsPage: View {
                 InputList(flight: $flight, balance: balance, focus: $focus).padding(.horizontal, 16).padding(.bottom, 24)
             }
             // Once the keyboard is up, bring the whole row into the clear, not just the number.
-            .task(id: focus) {
-                guard let field = focus else { return }
+            .task(id: focus ?? pad.field) {
+                guard let field = focus ?? pad.field else { return }
                 try? await Task.sleep(for: .milliseconds(350))
                 if !Task.isCancelled { withAnimation(.snappy) { page.scrollTo(field, anchor: .center) } }
             }
@@ -248,8 +285,17 @@ struct InputsPage: View {
 
     /// Live result while typing, just above the tab bar or the keyboard.
     private var footer: some View {
+        VStack(spacing: 10) {
+            // An iPad window as narrow as a phone.
+            if pad.field != nil { NumberPadView(pad: pad).transition(.scale(scale: 0.9).combined(with: .opacity)) }
+            status
+        }
+        .padding(.horizontal, 20).padding(.bottom, 8)
+    }
+
+    private var status: some View {
         HStack(spacing: 10) {
-            Button { focus = nil; showResult() } label: { StatusLabel(balance: balance) }.buttonStyle(.plain)
+            Button { focus = nil; pad.close(); showResult() } label: { StatusLabel(balance: balance) }.buttonStyle(.plain)
             if focus != nil {
                 Button { focus = nil } label: {
                     Image(systemName: "checkmark").font(.body.weight(.bold)).frame(width: 50, height: 50).contentShape(Circle())
@@ -261,7 +307,6 @@ struct InputsPage: View {
             }
         }
         .animation(.bouncy(duration: 0.35), value: focus != nil)
-        .padding(.horizontal, 20).padding(.bottom, 8)
     }
 }
 

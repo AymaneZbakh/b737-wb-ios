@@ -24,12 +24,14 @@ struct RootView: View {
     @State private var page = Page(rawValue: UserDefaults.standard.string(forKey: "page") ?? "") ?? .inputs
     @State private var toast: Toast?
     @State private var showSettings = false
+    @State private var pad = NumberPad()
     @AppStorage("appearance") private var appearance = Appearance.auto
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         let balance = Balance(flight)
         content(balance)
+        .environment(pad)
         .tint(Color.brandText)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .preferredColorScheme(appearance.scheme)
@@ -75,7 +77,7 @@ struct RootView: View {
     }
 
     private var bar: TopBar {
-        TopBar(type: $flight.aircraftType) { showSettings = true }
+        TopBar(type: $flight.aircraftType) { pad.close(); showSettings = true }
     }
 
     private func copy(_ balance: Balance) {

@@ -58,17 +58,26 @@ struct PadView: View {
     let balance: Balance
     let bar: TopBar
     @FocusState private var focus: Field?
+    @Environment(NumberPad.self) private var pad
 
     var body: some View {
         GeometryReader { geo in
+            let inputs = min(420, max(320, geo.size.width * 0.42))
             HStack(alignment: .top, spacing: 20) {
                 ScrollView { InputList(flight: $flight, balance: balance, focus: $focus).padding(.bottom, 24) }
                     .scrollDismissesKeyboard(.interactively)
-                    .frame(width: min(420, max(320, geo.size.width * 0.42)))
+                    .frame(width: inputs)
                 ScrollView { results(wide: geo.size.width > 1000).padding(.bottom, 24) }
             }
             .scrollIndicators(.hidden)
             .padding(.horizontal, 20)
+            // Beside the inputs, always in the same place: it never covers a value and never moves the page.
+            .overlay(alignment: .bottomLeading) {
+                if pad.field != nil {
+                    NumberPadView(pad: pad).padding(.leading, inputs + 32).padding(.bottom, 16)
+                        .transition(.scale(scale: 0.9, anchor: .bottomLeading).combined(with: .opacity))
+                }
+            }
         }
         .pinnedBar { bar.padding(.horizontal, 4) }
         .background(Color.base)
