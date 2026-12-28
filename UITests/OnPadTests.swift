@@ -20,7 +20,7 @@ final class OnPadTests: XCTestCase {
             for title in ["Today", "Envelope", "Details"] { XCTAssertTrue(app.staticTexts[title].firstMatch.exists, title) }
             keepPicture("pad landscape " + demo)
             app.staticTexts["Extra crew"].firstMatch.swipeUp(velocity: .slow)
-            app.staticTexts["Details"].firstMatch.swipeUp(velocity: .slow)
+            app.staticTexts["Today"].firstMatch.swipeUp(velocity: .slow)
             keepPicture("pad scrolled " + demo)
         }
         app.buttons["Settings"].firstMatch.tap()
