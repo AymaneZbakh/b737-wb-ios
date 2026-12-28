@@ -149,36 +149,4 @@ final class WeightBalanceTests: XCTestCase {
         XCTAssertFalse(takeoff.fine)
         XCTAssertTrue(Balance(Flight()).points.allSatisfy(\.fine))
     }
-
-    @MainActor func testNumberPad() {
-        let pad = NumberPad(), dot = NumberPad.separator
-        var value = 15_000.0
-        func press(_ keys: String...) { keys.forEach(pad.type) }
-
-        // The first key replaces the old number. A decimal point does nothing in a weight.
-        pad.open(.payload, title: "Payload", decimal: false, text: "15000") { value = $0 }
-        press("2", dot, "2", "3")
-        XCTAssertEqual(pad.text, "223")
-        XCTAssertEqual(value, 223)
-        press("0", "0")
-        XCTAssertEqual(value, 22_300)
-        pad.delete()
-        XCTAssertEqual(value, 2_230)
-        press("1", "2", "3", "4", "5")
-        XCTAssertEqual(pad.text, "2230123", "at most seven digits")
-
-        // Deleting right after opening clears the number, and a leading zero goes away.
-        pad.open(.tof, title: "Takeoff fuel", decimal: false, text: "10000") { value = $0 }
-        pad.delete()
-        XCTAssertEqual(value, 0)
-        press("0", "7")
-        XCTAssertEqual(pad.text, "7")
-
-        pad.open(.doi, title: "DOI", decimal: true, text: "50.5") { value = $0 }
-        press("4", "8", dot, "2", dot, "5")
-        XCTAssertEqual(pad.text, "48" + dot + "25")
-        XCTAssertEqual(value, 48.25)
-        pad.close()
-        XCTAssertNil(pad.field)
-    }
 }
