@@ -6,6 +6,8 @@ struct WeightPoint: Identifiable {
     let index: Double
     let ok: Bool, inside: Bool
 
+    var fine: Bool { ok && inside }
+
     /// How much of the limit is used, from 0 to 1.
     var share: CGFloat { limit > 0 ? min(1, max(0, CGFloat(weight) / CGFloat(limit))) : 1 }
 }
@@ -134,11 +136,25 @@ struct EnvelopeChart: View {
         func label(_ s: String, _ at: CGPoint, _ anchor: UnitPoint) {
             c.draw(Text(s).font(.system(size: 12)).foregroundStyle(.secondary), at: at, anchor: anchor)
         }
+        // Names of the three weights, placed first so that no line is drawn through them.
+        let points = balance.points
+        let spots = points.map { CGPoint(x: plot.x($0.index), y: plot.y(Double($0.weight))) }
+        let heights = Dictionary(uniqueKeysWithValues: spread(zip(points, spots).map { ($0.id, $1.y) }, gap: 16))
+        var lines = c
+        var names: [(text: GraphicsContext.ResolvedText, box: CGRect)] = []
+        for (p, at) in zip(points, spots) {
+            let text = c.resolve(Text(p.id).font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary))
+            let size = text.measure(in: plot.size)
+            let x = at.x > w - 90 ? at.x - 13 - size.width : at.x + 13
+            let box = CGRect(x: x, y: (heights[p.id] ?? at.y) - size.height / 2, width: size.width, height: size.height)
+            names.append((text, box))
+            lines.clip(to: Path(box.insetBy(dx: -3, dy: 1)), options: .inverse)
+        }
         func across(_ y: CGFloat) -> Path { Path { $0.move(to: CGPoint(x: plot.left, y: y)); $0.addLine(to: CGPoint(x: end, y: y)) } }
 
         for t in stride(from: 40.0, through: 80, by: 10) {
             let y = plot.y(t * 1000)
-            c.stroke(across(y), with: .color(.primary.opacity(0.09)), lineWidth: 1)
+            lines.stroke(across(y), with: .color(.primary.opacity(0.09)), lineWidth: 1)
             label("\(Int(t)) t", CGPoint(x: plot.left - 8, y: y), .trailing)
         }
         for i in stride(from: 20.0, through: 100, by: 20) {
@@ -156,21 +172,18 @@ struct EnvelopeChart: View {
 
         let f = balance.flight
         let limits = [("MTOW", f.mtow), ("MLW", f.mlw), ("MZFW", f.mzfw)].map { ($0.0, plot.y(Double($0.1))) }
-        for (_, y) in limits { c.stroke(across(y), with: .color(.primary.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
+        for (_, y) in limits { lines.stroke(across(y), with: .color(.primary.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
         for (name, y) in spread(limits, gap: 14) { label(name, CGPoint(x: end, y: y - 2), .bottomTrailing) }
 
-        let points = balance.points
-        let spots = points.map { CGPoint(x: plot.x($0.index), y: plot.y(Double($0.weight))) }
         c.stroke(Path { $0.addLines(spots) }, with: .color(.primary.opacity(0.45)), lineWidth: 2)
-        let names = Dictionary(uniqueKeysWithValues: spread(zip(points, spots).map { ($0.id, $1.y) }, gap: 16))
-        for (p, at) in zip(points, spots) {
-            let color = p.ok && p.inside ? Color.primary : Color.brandText, on = p.id == picked, r: CGFloat = on ? 7 : 5.5
+        for name in names { c.draw(name.text, in: name.box) }
+        // Weights with a problem go last, so they are never hidden behind another one.
+        let marks = Array(zip(points, spots))
+        for (p, at) in marks.filter({ $0.0.fine }) + marks.filter({ !$0.0.fine }) {
+            let color = p.fine ? Color.primary : Color.brandText, on = p.id == picked, r: CGFloat = on ? 7 : 5.5
             let dot = Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: r * 2, height: r * 2))
             c.fill(dot, with: .color(on ? color : .card))
             c.stroke(dot, with: .color(on ? .card : color), lineWidth: 2.5)
-            let flip = at.x > w - 90
-            c.draw(Text(p.id).font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary),
-                   at: CGPoint(x: at.x + (flip ? -13 : 13), y: names[p.id] ?? at.y), anchor: flip ? .trailing : .leading)
         }
     }
 
@@ -190,7 +203,7 @@ struct WeightsCard: View {
     var body: some View {
         VStack(spacing: 14) {
             ForEach(balance.points) { p in
-                let bad = !p.ok || !p.inside
+                let bad = !p.fine
                 VStack(spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(p.id).font(.headline)

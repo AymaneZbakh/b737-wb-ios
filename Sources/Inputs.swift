@@ -14,6 +14,7 @@ struct FieldTile: View {
     @FocusState.Binding var focus: Field?
     @Binding var value: Double
     @State private var text = ""
+    @Environment(\.dynamicTypeSize) private var size
 
     private var on: Bool { focus == field }
     private var quiet: AnyShapeStyle { alert ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.secondary) }
@@ -32,6 +33,7 @@ struct FieldTile: View {
             }
             if !caption.isEmpty {
                 Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(quiet)
+                    .lineLimit(size > .xLarge ? nil : 1).minimumScaleFactor(0.85)
             }
         }
         .foregroundStyle(alert ? Color.white : Color.primary)
@@ -284,8 +286,9 @@ struct StatusLabel: View {
                 .font(.title2)
                 .foregroundStyle(iconColor)
             if let first = issues.first {
-                Text(first.text + (issues.count > 1 ? " +\(issues.count - 1)" : "")).fontWeight(.semibold)
+                Text(first.text).fontWeight(.semibold).lineLimit(2).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                if issues.count > 1 { Text("+\(issues.count - 1) more").font(.subheadline).fixedSize() }
             } else {
                 Text("Within limits").fontWeight(.semibold)
                 Spacer(minLength: 0)

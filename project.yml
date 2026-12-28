@@ -39,11 +39,21 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  B737WBUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: B737WB
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   B737WB:
     build:
       targets:
         B737WB: all
         B737WBTests: [test]
+        B737WBUITests: [test]
     test:
-      targets: [B737WBTests]
+      targets: [B737WBTests, B737WBUITests]

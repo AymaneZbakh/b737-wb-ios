@@ -19,7 +19,26 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: |Test Case|Executed|failed" || { tail -60 test.log; exit 1; }
+          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBTests -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: |Test Case|Executed|failed" || { tail -60 test.log; exit 1; }
+
+  use:
+    name: Use the app
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: python3 .github/simulator.py "iPhone 17" iPhone >> "$GITHUB_ENV"
+      - name: Type, read the result, reopen, reset
+        run: |
+          set -o pipefail
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcodebuild test -project B737WB.xcodeproj -scheme B737WB -only-testing:B737WBUITests -destination "id=$SIM" -derivedDataPath build -resultBundlePath use.xcresult 2>&1 | tee use.log | grep -E "error:|Test Case|Executed|failed" || { tail -60 use.log; exit 1; }
+      - if: always()
+        run: xcrun xcresulttool export attachments --path use.xcresult --output-path shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: screenshots-use, path: shots}
 
   screenshots:
     name: Screenshots (${{ matrix.device }})
@@ -71,7 +90,7 @@ jobs:
 
   release:
     name: Release the IPA
-    needs: [test, device]
+    needs: [test, use, device]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

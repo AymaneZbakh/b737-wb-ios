@@ -60,15 +60,18 @@ struct Logo: View {
     }
 }
 
-/// Black panel with a red glow. Turns fully red when a limit is exceeded.
+/// Black panel with a red glow. Turns red when a limit is exceeded, blending into the black top bar on iPhone.
 struct Panel: View {
     var alarm = false
+    var bleed = false
+
+    private let bright = Color(red: 0.84, green: 0, blue: 0.11), deep = Color(red: 0.6, green: 0, blue: 0.07)
 
     var body: some View {
         ZStack {
             Color.black
             if alarm {
-                LinearGradient(colors: [Color(red: 0.84, green: 0, blue: 0.11), Color(red: 0.6, green: 0, blue: 0.07)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: bleed ? [.black, bright, bright, deep] : [bright, deep], startPoint: .top, endPoint: .bottom)
             } else {
                 EllipticalGradient(colors: [Color.brand, Color.brand.opacity(0.4), .clear], center: .bottomTrailing, startRadiusFraction: 0, endRadiusFraction: 0.95)
             }
@@ -89,10 +92,10 @@ struct Hero<Content: View>: View {
             .padding(.horizontal, 20)
             .padding(.top, bleed ? 8 : 20)
             .padding(.bottom, 20)
-            .background { Panel(alarm: alarm).clipShape(shape) }
+            .background { Panel(alarm: alarm, bleed: bleed).clipShape(shape) }
             .background(alignment: .top) {
-                // Keeps the colour going when the page is pulled down.
-                if bleed { (alarm ? Color(red: 0.84, green: 0, blue: 0.11) : .black).frame(height: 900).offset(y: -899) }
+                // Keeps the black going when the page is pulled down.
+                if bleed { Color.black.frame(height: 900).offset(y: -899) }
             }
             .environment(\.colorScheme, .dark)
     }
