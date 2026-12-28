@@ -138,4 +138,15 @@ final class WeightBalanceTests: XCTestCase {
             XCTAssertEqual(shown.high, real.upperBound, accuracy: 0.1001)
         }
     }
+
+    func testTakeoffIsMeasuredAgainstTodaysLimitNotMTOW() {
+        var f = Flight()
+        f.payload = 22_300
+        let b = Balance(f), takeoff = b.points[1]
+        XCTAssertTrue(b.tow < f.mtow)
+        XCTAssertEqual(takeoff.limit, 72_349)
+        XCTAssertEqual(takeoff.weight - takeoff.limit, 1_451)
+        XCTAssertFalse(takeoff.fine)
+        XCTAssertTrue(Balance(Flight()).points.allSatisfy(\.fine))
+    }
 }

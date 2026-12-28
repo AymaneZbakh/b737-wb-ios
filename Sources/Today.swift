@@ -21,7 +21,7 @@ struct TodayView: View {
     private var payloadNote: String {
         let left = balance.maxPayload - balance.flight.payload
         if left < 0 { return "\(kg(-left)) too much" }
-        return balance.payloadOk ? "\(kg(left)) more possible" : "No room left"
+        return balance.payloadOk ? "\(kg(left)) left" : "No room left"
     }
 
     private var fuelNote: String {

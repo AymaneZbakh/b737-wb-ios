@@ -5,14 +5,16 @@ struct WeightPoint: Identifiable {
     let weight: Int, limit: Int
     let index: Double
     let ok: Bool, inside: Bool
+    var today = false
 
     var fine: Bool { ok && inside }
 }
 
 extension Balance {
+    /// Takeoff is measured against today's limit, not MTOW.
     var points: [WeightPoint] {
         [WeightPoint(id: "ZFW", name: "Zero fuel", weight: zfw, limit: flight.mzfw, index: zfwIndex, ok: zfwOk, inside: zfwInside),
-         WeightPoint(id: "TOW", name: "Takeoff", weight: tow, limit: flight.mtow, index: towIndex, ok: towOk, inside: towInside),
+         WeightPoint(id: "TOW", name: "Takeoff", weight: tow, limit: limit, index: towIndex, ok: towOk && room >= 0, inside: towInside, today: true),
          WeightPoint(id: "LW", name: "Landing", weight: lw, limit: flight.mlw, index: lwIndex, ok: lwOk, inside: lwInside)]
     }
 }
@@ -65,7 +67,7 @@ struct WeightRow: View {
             Image(systemName: on ? "circle.inset.filled" : "circle").foregroundStyle(p.fine ? (on ? Color.primary : Color.secondary) : Color.white).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(p.name)
-                Text(p.weight > p.limit ? "\(kg(p.weight - p.limit)) over \(num(p.limit))" : "\(kg(p.limit - p.weight)) left of \(num(p.limit))").font(note).foregroundStyle(quiet)
+                Text((p.weight > p.limit ? "\(kg(p.weight - p.limit)) over " : "\(kg(p.limit - p.weight)) left of ") + num(p.limit) + (p.today ? " today" : "")).font(note).foregroundStyle(quiet)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
@@ -181,7 +183,7 @@ struct EnvelopeChart: View {
             lines.stroke(across(y), with: .color(.primary.opacity(0.07)), lineWidth: 1)
         }
         let units = Plot.step(plot.x1 - plot.x0, count: 8)
-        for i in stride(from: (plot.x0 / units).rounded(.up) * units, through: plot.x1 - 3, by: units) {
+        for i in stride(from: (plot.x0 / units).rounded(.up) * units, through: plot.x1 - 3, by: units) where plot.x(i) > plot.left + 14 {
             word("\(Int(i))", CGPoint(x: plot.x(i), y: h), .bottom)
         }
         word("Index", CGPoint(x: 0, y: h), .bottomLeading)

@@ -50,6 +50,7 @@ final class UsingTheAppTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Landing, '")).firstMatch.tap()
         XCTAssertTrue(anything(saying: "Landing index").waitForExistence(timeout: 10))
         sleep(1)
+        XCTAssertTrue(anything(saying: "1,451 kg over 72,349 today").exists)
         keepPicture("envelope landing")
         app.swipeUp()
         keepPicture("result lower half")
