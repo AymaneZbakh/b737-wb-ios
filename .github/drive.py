@@ -62,10 +62,13 @@ def scenario(side, place, ways):
         tap(name + ": tap same number again", first)
         tap(name + ": tap same number while open", first)
         tap(name + ": tap same number once more", first)
+        # As quickly as a person: one tap closes the pad, the next opens another number.
+        for turn, spot in enumerate([second, first, second]):
+            note(f"{side} {name}: quick {turn + 1}"); click(*place(*spot)); time.sleep(0.45); click(*place(*spot)); time.sleep(3)
 
-everything = [("way3", ["-way", "3"]), ("old", ["-old", "1"]), ("way1", ["-way", "1"]), ("way2", ["-way", "2"])]
+new, same = ("new field", ["-way", "3"]), ("same field", ["-way", "1"])
 place = aim()
-if place: scenario("upright", place, everything)
+if place: scenario("upright", place, [new, same])
 run("./click", "turn"); time.sleep(6)
 place = aim()
-if place: scenario("sideways", place, everything[:3])
+if place: scenario("sideways", place, [new, same])

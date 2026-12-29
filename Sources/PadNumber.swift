@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// A number on iPad, typed on Apple's small number pad. iPadOS opens the full keyboard instead when a field is tapped again
-/// after its pad was closed. So no touch reaches the field: the row opens it, each time with a field iPadOS has not seen.
+/// A number on iPad, typed on Apple's small number pad. Closing that pad leaves its field active, and iPadOS then opens the full
+/// keyboard for it at the next touch. So the field is let go as soon as the app is touched, and every opening is a first one.
 struct PadNumber: UIViewRepresentable {
     static var font: UIFont { UIFontMetrics(forTextStyle: .title3).scaledFont(for: .monospacedDigitSystemFont(ofSize: 20, weight: .semibold)) }
 
@@ -63,24 +63,44 @@ struct PadNumber: UIViewRepresentable {
 
         private func open() {
             Probe.log("open, way \(Probe.way)")
-            let old = field
-            if Probe.way != 2 { old.resignFirstResponder() }
+            field.resignFirstResponder()
             if Probe.way != 1 {
-                if Probe.way == 3 { old.removeFromSuperview() }
+                field.removeFromSuperview()
                 field = UITextField()
                 place(field)
             }
             field.becomeFirstResponder()
-            if Probe.way == 2 { old.removeFromSuperview() }
             // The first key replaces the old number.
             field.selectAll(nil)
         }
 
         @objc private func typed() { Probe.log("typed, now \(field.text ?? "")"); number.text = field.text ?? "" }
 
-        func textFieldDidBeginEditing(_ field: UITextField) { number.editing = true }
+        func textFieldDidBeginEditing(_ field: UITextField) {
+            number.editing = true
+            LetGo.field = field
+            if let window, window.gestureRecognizers?.contains(where: { $0 is LetGo }) != true { window.addGestureRecognizer(LetGo()) }
+        }
         func textFieldDidEndEditing(_ field: UITextField) { number.editing = false }
         func textFieldShouldReturn(_ field: UITextField) -> Bool { field.resignFirstResponder() }
         func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange, replacementString new: String) -> Bool { isNumber(new) }
+    }
+
+    /// Ends the open number when a finger lands on the app, before iPadOS reacts to that touch. The touch itself goes on as usual.
+    final class LetGo: UIGestureRecognizer {
+        static weak var field: UITextField?
+
+        init() {
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesEnded = false
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            Probe.log("let go \(Self.field != nil)")
+            Self.field?.resignFirstResponder()
+            Self.field = nil
+            state = .failed
+        }
     }
 }
