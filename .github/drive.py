@@ -28,15 +28,19 @@ def launch(*args):
 launch("-auto", "1"); note("app by code: wait"); time.sleep(14)
 launch("-scene", "uikit", "-auto", "1"); note("plain uikit by code: wait"); time.sleep(14)
 
-# Touches go into the simulated iPad directly, in its own coordinates.
+# Where on the Mac's screen is the iPad? Click twice and read what the app felt.
+launch("-scene", "uikit"); felt = []
+for x, y in [(0.43, 0.55), (0.59, 0.75)]:
+    for attempt in range(3):
+        start = len(lines()); at = run("./click", str(x), str(y)).stdout.split(); found = wait(r"touch (-?\d+),(-?\d+)", start, 12)
+        if found: felt.append((float(at[0]), float(at[1]), int(found[1]), int(found[2]))); break
+        time.sleep(2)
+note(f"felt {felt}")
+if len(felt) < 2: note("clicks do not arrive"); sys.exit()
+(x1, y1, a1, b1), (x2, y2, a2, b2) = felt
+sx, sy = (x2 - x1) / (a2 - a1), (y2 - y1) / (b2 - b1)
 def tap(name, spot):
-    note(name); done = run("axe", "tap", "-x", str(spot[0]), "-y", str(spot[1]), "--udid", sim)
-    if done.returncode: note("tap failed: " + (done.stderr or done.stdout)[-300:].replace("\n", " "))
-    time.sleep(5)
-
-launch("-scene", "uikit"); start = len(lines()); tap("test touch", (400, 700))
-felt = wait(r"touch (-?\d+),(-?\d+)", start, 10); note(f"felt {felt and felt[0]}")
-if not felt: sys.exit()
+    note(name); click(x1 + (spot[0] - a1) * sx, y1 + (spot[1] - b1) * sy); time.sleep(5)
 
 ways = [("plain uikit", ["-scene", "uikit"]), ("plain swiftui", ["-scene", "swiftui"]), ("app", []), ("app no row tap", ["-off", "1"]),
         ("app no selecting", ["-off", "2"]), ("app no redraw", ["-off", "4"]), ("app all off", ["-off", "7"])]
