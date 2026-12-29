@@ -49,26 +49,21 @@ def scenario(side, place, ways):
         fields = launch(*args)
         if len(fields) < 4: note(f"{side} {name}: fields {fields}"); continue
         first, second, blank = fields[2], fields[3], (30, fields[0][1] - 45)
-        start = len(lines())
         tap(name + ": tap number", first)
-        pad = next((m for line in reversed(lines()[start:]) for m in [re.search(r"\((-?\d+),(-?\d+),267x261\)", line)] if m), None)
-        if pad: tap(name + ": press 5 on the pad", (int(pad[1]) + 133, int(pad[2]) + 100))
-        else: note(f"{side} {name}: no small pad to press")
-        tap(name + ": tap next number while open", second)
-        tap(name + ": tap next number once more", second)
-        tap(name + ": tap blank", blank)
-        tap(name + ": tap first number again", first)
-        tap(name + ": tap blank again", blank)
-        tap(name + ": tap same number again", first)
         tap(name + ": tap same number while open", first)
         tap(name + ": tap same number once more", first)
+        tap(name + ": tap same number while open 2", first)
+        tap(name + ": tap next number", second)
+        tap(name + ": tap blank", blank)
+        tap(name + ": tap next number again", second)
+        tap(name + ": tap blank 2", blank)
         # As quickly as a person: one tap closes the pad, the next opens another number.
-        for turn, spot in enumerate([second, first, second]):
+        for turn, spot in enumerate([first, first]):
             note(f"{side} {name}: quick {turn + 1}"); click(*place(*spot)); time.sleep(0.45); click(*place(*spot)); time.sleep(3)
 
-new, same = ("new field", ["-way", "3"]), ("same field", ["-way", "1"])
+ways = [("not inside", ["-way", "4"]), ("thin field", ["-way", "5"]), ("let go when rising", ["-way", "7"])]
 place = aim()
-if place: scenario("upright", place, [new, same])
+if place: scenario("upright", place, ways)
 run("./click", "turn"); time.sleep(6)
 place = aim()
-if place: scenario("sideways", place, [new, same])
+if place: scenario("sideways", place, ways)

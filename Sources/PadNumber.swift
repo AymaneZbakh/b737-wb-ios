@@ -22,12 +22,14 @@ struct PadNumber: UIViewRepresentable {
 
     final class Box: UIView, UITextFieldDelegate {
         private var number: PadNumber
-        private var field = UITextField()
+        private var field = Entry()
+        private var began = Date.distantPast
 
         init(_ number: PadNumber) {
             self.number = number
             super.init(frame: .zero)
             place(field)
+            if Probe.way == 7 { NotificationCenter.default.addObserver(self, selector: #selector(rising), name: UIResponder.keyboardWillShowNotification, object: nil) }
         }
 
         required init?(coder: NSCoder) { fatalError("made in code only") }
@@ -44,8 +46,14 @@ struct PadNumber: UIViewRepresentable {
         }
 
         private func place(_ field: UITextField) {
-            field.frame = bounds
-            field.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            field.clipsToBounds = false
+            if Probe.way == 5 {
+                field.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 1)
+                field.autoresizingMask = [.flexibleWidth]
+            } else {
+                field.frame = bounds
+                field.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            }
             field.keyboardType = number.decimal ? .decimalPad : .numberPad
             field.text = number.text
             field.placeholder = "0"
@@ -64,20 +72,24 @@ struct PadNumber: UIViewRepresentable {
         private func open() {
             Probe.log("open, way \(Probe.way)")
             field.resignFirstResponder()
-            if Probe.way != 1 {
-                field.removeFromSuperview()
-                field = UITextField()
-                place(field)
-            }
             field.becomeFirstResponder()
             // The first key replaces the old number.
             field.selectAll(nil)
+        }
+
+        @objc private func rising(_ note: Notification) {
+            guard field.isFirstResponder, Date().timeIntervalSince(began) > 0.5,
+                  let from = note.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect, let to = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let height = window?.screen.bounds.height else { return }
+            Probe.log("rising from \(from) to \(to)")
+            if from.minY >= height, to.minY < height { field.resignFirstResponder() }
         }
 
         @objc private func typed() { Probe.log("typed, now \(field.text ?? "")"); number.text = field.text ?? "" }
 
         func textFieldDidBeginEditing(_ field: UITextField) {
             number.editing = true
+            began = Date()
             LetGo.field = field
             if let window, window.gestureRecognizers?.contains(where: { $0 is LetGo }) != true { window.addGestureRecognizer(LetGo()) }
         }
@@ -103,4 +115,14 @@ struct PadNumber: UIViewRepresentable {
             state = .failed
         }
     }
+}
+
+final class Entry: UITextField {
+    private var full: CGFloat { superview?.bounds.height ?? bounds.height }
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if Probe.way == 4 { Probe.log("asked whether \(Int(point.x)),\(Int(point.y)) is inside"); return false }
+        return super.point(inside: point, with: event)
+    }
+    override func textRect(forBounds bounds: CGRect) -> CGRect { Probe.way == 5 ? CGRect(x: 0, y: 0, width: bounds.width, height: full) : super.textRect(forBounds: bounds) }
+    override func editingRect(forBounds bounds: CGRect) -> CGRect { Probe.way == 5 ? CGRect(x: 0, y: 0, width: bounds.width, height: full) : super.editingRect(forBounds: bounds) }
 }
