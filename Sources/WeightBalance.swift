@@ -245,6 +245,13 @@ func fixed2(_ value: Double) -> String {
     return String(format: "%.2f", exactHalf ? (value > 0 ? value.nextUp : value.nextDown) : value)
 }
 
+/// The first key pressed in a number that was just opened: a digit takes the old number's place, delete clears it.
+func typedOver(_ old: String, _ new: String) -> String {
+    let start = zip(old, new).prefix { $0 == $1 }.count
+    let end = zip(old.dropFirst(start).reversed(), new.dropFirst(start).reversed()).prefix { $0 == $1 }.count
+    return String(new.dropFirst(start).dropLast(end))
+}
+
 /// "66 500", "66,500" and "66.500" are all 66500; "50,5" and "50.5" are both 50.5. Blank is 0, as in V2.
 func parseNumber(_ text: String, decimal: Bool = false) -> Double {
     var t = ""

@@ -14,21 +14,55 @@ struct FieldRow: View {
     let field: Field
     @FocusState.Binding var focus: Field?
     @Binding var value: Double
+
+    var body: some View {
+        if Probe.old {
+            OldFieldRow(title: title, caption: caption, unit: unit, decimal: decimal, alert: alert, field: field, focus: $focus, value: $value)
+        } else {
+            NewFieldRow(title: title, caption: caption, unit: unit, decimal: decimal, alert: alert, field: field, focus: $focus, value: $value)
+        }
+    }
+}
+
+struct NewFieldRow: View {
+    let title: String
+    var caption = ""
+    var unit = "kg"
+    var decimal = false
+    var alert = false
+    let field: Field
+    @FocusState.Binding var focus: Field?
+    @Binding var value: Double
     @State private var text = ""
+    @State private var untouched = false
     @ScaledMetric(relativeTo: .title3) private var pill = 146
 
-    private var on: Bool { Probe.off & 4 == 0 && focus == field }
+    private var on: Bool { focus == field }
     private var quiet: Color { alert ? Color.white : Color.secondary }
+
+    /// What the field holds. On iPad the first key replaces the old number, without selecting it: iPadOS picks its keyboard
+    /// while the field opens, so nothing in the field may change at that moment.
+    private var entry: Binding<String> {
+        Binding { text } set: { new in
+            guard untouched, new != text else { return text = new }
+            untouched = false
+            text = typedOver(text, new)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                if !caption.isEmpty { Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(quiet) }
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                    if !caption.isEmpty { Text(caption).font(.footnote.weight(alert ? .semibold : .regular)).foregroundStyle(quiet) }
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .contentShape(Rectangle())
+            .onTapGesture { focus = field }
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                TextField("0", text: $text)
+                TextField("0", text: entry)
                     .foregroundStyle(Color.primary)
                     .font(.title3.weight(.semibold).monospacedDigit())
                     .multilineTextAlignment(.trailing)
@@ -38,6 +72,7 @@ struct FieldRow: View {
                     .accessibilityHint(caption)
                 // An empty unit still takes its space, so all numbers line up.
                 Text("kg").font(.subheadline).foregroundStyle(Color.secondary).opacity(unit.isEmpty ? 0 : 1).accessibilityHidden(true)
+                    .onTapGesture { focus = field }
             }
             .padding(.horizontal, 14)
             .frame(width: pill)
@@ -49,10 +84,12 @@ struct FieldRow: View {
         .tint(Color.brandText)
         .row(alert: alert)
         .id(field)
-        .modifier(RowTap { focus = field })
         .onAppear { text = shown }
-        .onChange(of: text) { if focus == field { value = parseNumber(text, decimal: decimal) } }
-        .onChange(of: on) { text = shown }
+        .onChange(of: text) { if on { value = parseNumber(text, decimal: decimal) } }
+        .onChange(of: on) {
+            untouched = on && isPad
+            if !untouched { text = shown }
+        }
         .onChange(of: value) { if !on { text = shown } }
     }
 

@@ -42,8 +42,8 @@ sx, sy = (x2 - x1) / (a2 - a1), (y2 - y1) / (b2 - b1)
 def tap(name, spot):
     note(name); click(x1 + (spot[0] - a1) * sx, y1 + (spot[1] - b1) * sy); time.sleep(5)
 
-ways = [("plain uikit", ["-scene", "uikit"]), ("plain swiftui", ["-scene", "swiftui"]), ("app", []), ("app no row tap", ["-off", "1"]),
-        ("app no selecting", ["-off", "2"]), ("app no redraw", ["-off", "4"]), ("app all off", ["-off", "7"])]
+ways = [("old", ["-old", "1"]), ("FIXED", []), ("plain uikit", ["-scene", "uikit"]), ("old no row tap", ["-old", "1", "-off", "1"]),
+        ("old no selecting", ["-old", "1", "-off", "2"]), ("old no redraw", ["-old", "1", "-off", "4"])]
 for name, args in ways:
     plain = "-scene" in args; fields = launch(*args)
     if len(fields) < (1 if plain else 4): note(f"{name}: fields {fields}"); continue
@@ -55,5 +55,6 @@ for name, args in ways:
     tap(name + ": tap blank", blank)
     tap(name + ": tap number again", first)
     tap(name + ": tap same number while open", first)
-fields = launch()
-if len(fields) > 3: tap("app title: tap title", (fields[2][0] - 190, fields[2][1]))
+for name, args in [("old", ["-old", "1"]), ("FIXED", [])]:
+    fields = launch(*args)
+    if len(fields) > 3: tap(name + ": tap title", (fields[2][0] - 190, fields[2][1]))

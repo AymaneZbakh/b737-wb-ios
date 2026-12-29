@@ -14,7 +14,7 @@ jobs:
         mac: [macos-26, macos-26-intel]
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: mkdir -p ../tools && curl -sSfL --retry 3 -m 90 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o ../tools/x.zip && unzip -q ../tools/x.zip -d ../tools && ../tools/xcodegen/bin/xcodegen generate
       - run: bash .github/probe.sh
       - if: always()
         uses: actions/upload-artifact@v4

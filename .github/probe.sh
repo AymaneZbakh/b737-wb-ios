@@ -4,7 +4,7 @@ read -r runtime kind version <<< "$(python3 .github/pick.py)"; echo "using $runt
 A=$(xcrun simctl create connected "$kind" "$runtime"); B=$(xcrun simctl create apart "$kind" "$runtime")
 xcrun simctl boot "$B" &
 xcodebuild build -project B737WB.xcodeproj -scheme B737WB -destination "id=$B" -derivedDataPath build > build.log 2>&1 || { grep -E "error:" build.log; tail -30 build.log; exit 1; }
-for way in apart connected; do
+for way in apart; do
   if [ $way = connected ]; then SIM=$A; on=1; yes=true; else SIM=$B; on=0; yes=false; fi
   o=out/$way; mkdir -p $o; echo "start 0 $version" > $o/marks.txt
   defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool $yes

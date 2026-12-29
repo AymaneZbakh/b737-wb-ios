@@ -5,6 +5,7 @@ import UIKit
 /// Experiment only: writes down everything that makes iPadOS load a keyboard, with the time and who asked.
 enum Probe {
     static let off = UserDefaults.standard.integer(forKey: "off")
+    static let old = UserDefaults.standard.integer(forKey: "old") > 0
     static let scene = UserDefaults.standard.string(forKey: "scene") ?? ""
     static let auto = UserDefaults.standard.integer(forKey: "auto")
     private static let file = URL.documentsDirectory.appending(path: "probe.txt")
@@ -31,7 +32,7 @@ enum Probe {
     }
 
     static func start() {
-        log("==== launch, \(UIDevice.current.systemVersion) scene=\(scene) auto=\(auto)")
+        log("==== launch, \(UIDevice.current.systemVersion) old=\(old) scene=\(scene) auto=\(auto)")
         swap(UIResponder.self, #selector(UIResponder.reloadInputViews), #selector(UIResponder.probe_reload))
         swap(UITextField.self, #selector(UITextField.becomeFirstResponder), #selector(UITextField.probe_become))
         swap(UITextField.self, #selector(UITextField.resignFirstResponder), #selector(UITextField.probe_resign))
