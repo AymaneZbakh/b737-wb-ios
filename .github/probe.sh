@@ -1,5 +1,5 @@
 # Runs the keyboard experiment with real clicks on fresh iPads in the Simulator app: keyboard connected, then not connected.
-mkdir -p out; swiftc .github/click.swift -o click
+mkdir -p out; brew install --quiet cameroncooke/axe/axe > axe.log 2>&1 || tail -5 axe.log; axe --version
 read -r runtime kind version <<< "$(python3 .github/pick.py)"; echo "using $runtime $kind $version"
 A=$(xcrun simctl create connected "$kind" "$runtime"); B=$(xcrun simctl create apart "$kind" "$runtime")
 xcrun simctl boot "$A" &
