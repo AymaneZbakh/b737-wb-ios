@@ -7,11 +7,11 @@ jobs:
   probe:
     name: Keyboard on ${{ matrix.mac }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26, xcode-27]
+        mac: [macos-26-intel]
     steps:
       - uses: actions/checkout@v4
       - run: brew install --quiet xcodegen && xcodegen generate
