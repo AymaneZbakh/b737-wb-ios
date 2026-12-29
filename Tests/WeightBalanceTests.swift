@@ -106,15 +106,9 @@ final class WeightBalanceTests: XCTestCase {
         XCTAssertLessThanOrEqual(parseNumber("99999999999999999999999"), 9_999_999)
     }
 
-    func testFirstKeyReplacesTheOldNumber() {
-        XCTAssertEqual(typedOver("15,000", "15,0002"), "2")
-        XCTAssertEqual(typedOver("15,000", "15,0000"), "0")
-        XCTAssertEqual(typedOver("15,000", "115,000"), "1")
-        XCTAssertEqual(typedOver("15,000", "15,7000"), "7")
-        XCTAssertEqual(typedOver("15,000", "15,00"), "")
-        XCTAssertEqual(typedOver("50.5", "50.54"), "4")
-        XCTAssertEqual(typedOver("", "2"), "2")
-        XCTAssertEqual(typedOver("15,000", "15,00022300"), "22300")
+    func testOnlyNumbersGoIn() {
+        for text in ["", "7", "٧", ".", ",", "66 500", "66\u{202F}500", "50,5"] { XCTAssertTrue(isNumber(text), text) }
+        for text in ["$", "a", "7a", "-", "é", "\n", "½"] { XCTAssertFalse(isNumber(text), text) }
     }
 
     func testFlightSurvivesSaving() throws {

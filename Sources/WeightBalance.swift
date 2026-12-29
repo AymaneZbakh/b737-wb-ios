@@ -245,11 +245,9 @@ func fixed2(_ value: Double) -> String {
     return String(format: "%.2f", exactHalf ? (value > 0 ? value.nextUp : value.nextDown) : value)
 }
 
-/// The first key pressed in a number that was just opened: a digit takes the old number's place, delete clears it.
-func typedOver(_ old: String, _ new: String) -> String {
-    let start = zip(old, new).prefix { $0 == $1 }.count
-    let end = zip(old.dropFirst(start).reversed(), new.dropFirst(start).reversed()).prefix { $0 == $1 }.count
-    return String(new.dropFirst(start).dropLast(end))
+/// Whether a key or a paste may go into a number: digits, with "." "," and spaces between them.
+func isNumber(_ text: String) -> Bool {
+    text.allSatisfy { $0.wholeNumberValue.map((0...9).contains) ?? (".,".contains($0) || ($0.isWhitespace && !$0.isNewline)) }
 }
 
 /// "66 500", "66,500" and "66.500" are all 66500; "50,5" and "50.5" are both 50.5. Blank is 0, as in V2.

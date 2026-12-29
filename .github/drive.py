@@ -24,33 +24,48 @@ def launch(*args):
     time.sleep(3)
     return [tuple(map(int, p.split(","))) for p in found[1].split(";") if p] if found else []
 
-# Where on the Mac's screen is the iPad? Click twice and read what the app felt.
-launch("-scene", "uikit"); felt = []
-for x, y in [(0.43, 0.55), (0.59, 0.75)]:
-    for attempt in range(3):
-        start = len(lines()); at = run("./click", str(x), str(y)).stdout.split(); found = wait(r"touch (-?\d+),(-?\d+)", start, 12)
-        if found: felt.append((float(at[0]), float(at[1]), int(found[1]), int(found[2]))); break
-        time.sleep(2)
-note(f"felt {felt}")
-if len(felt) < 2: note("clicks do not arrive"); sys.exit()
-(x1, y1, a1, b1), (x2, y2, a2, b2) = felt
-sx, sy = (x2 - x1) / (a2 - a1), (y2 - y1) / (b2 - b1)
-def tap(name, spot):
-    note(name); click(x1 + (spot[0] - a1) * sx, y1 + (spot[1] - b1) * sy); time.sleep(5)
 
-ways = [("old", ["-old", "1"]), ("FIXED", []), ("plain uikit", ["-scene", "uikit"]), ("old no row tap", ["-old", "1", "-off", "1"]),
-        ("old no selecting", ["-old", "1", "-off", "2"]), ("old no redraw", ["-old", "1", "-off", "4"])]
-for name, args in ways:
-    plain = "-scene" in args; fields = launch(*args)
-    if len(fields) < (1 if plain else 4): note(f"{name}: fields {fields}"); continue
-    first = fields[0 if plain else 2]; blank = (first[0], first[1] + 300) if plain else (30, fields[0][1] - 45)
-    tap(name + ": tap number", first)
-    if not plain:
-        tap(name + ": tap next number while open", fields[3])
-        tap(name + ": tap next number once more", fields[3])
-    tap(name + ": tap blank", blank)
-    tap(name + ": tap number again", first)
-    tap(name + ": tap same number while open", first)
-for name, args in [("old", ["-old", "1"]), ("FIXED", [])]:
-    fields = launch(*args)
-    if len(fields) > 3: tap(name + ": tap title", (fields[2][0] - 190, fields[2][1]))
+def aim():
+    """Which place on the Mac's screen is which place on the iPad? Click three times and read what the app felt."""
+    launch("-scene", "uikit"); felt = []
+    for x, y in [(0.43, 0.45), (0.59, 0.45), (0.5, 0.65)]:
+        for attempt in range(3):
+            start = len(lines()); at = run("./click", str(x), str(y)).stdout.split(); found = wait(r"touch (-?\d+),(-?\d+)", start, 12)
+            if found: felt.append((float(at[0]), float(at[1]), int(found[1]), int(found[2]))); break
+            time.sleep(2)
+    note(f"felt {felt}")
+    if len(felt) < 3: note("clicks do not arrive"); return None
+    (x0, y0, a0, b0), (x1, y1, a1, b1), (x2, y2, a2, b2) = felt
+    det = (a1 - a0) * (b2 - b0) - (a2 - a0) * (b1 - b0)
+    if not det: note("the three clicks are on one line"); return None
+    def place(a, b):
+        u = ((a - a0) * (b2 - b0) - (a2 - a0) * (b - b0)) / det; v = ((a1 - a0) * (b - b0) - (a - a0) * (b1 - b0)) / det
+        return x0 + u * (x1 - x0) + v * (x2 - x0), y0 + u * (y1 - y0) + v * (y2 - y0)
+    return place
+
+def scenario(side, place, ways):
+    def tap(name, spot): note(f"{side} {name}"); click(*place(*spot)); time.sleep(4)
+    for name, args in ways:
+        fields = launch(*args)
+        if len(fields) < 4: note(f"{side} {name}: fields {fields}"); continue
+        first, second, blank = fields[2], fields[3], (30, fields[0][1] - 45)
+        start = len(lines())
+        tap(name + ": tap number", first)
+        pad = next((m for line in reversed(lines()[start:]) for m in [re.search(r"\((-?\d+),(-?\d+),267x261\)", line)] if m), None)
+        if pad: tap(name + ": press 5 on the pad", (int(pad[1]) + 133, int(pad[2]) + 100))
+        else: note(f"{side} {name}: no small pad to press")
+        tap(name + ": tap next number while open", second)
+        tap(name + ": tap next number once more", second)
+        tap(name + ": tap blank", blank)
+        tap(name + ": tap first number again", first)
+        tap(name + ": tap blank again", blank)
+        tap(name + ": tap same number again", first)
+        tap(name + ": tap same number while open", first)
+        tap(name + ": tap same number once more", first)
+
+everything = [("way3", ["-way", "3"]), ("old", ["-old", "1"]), ("way1", ["-way", "1"]), ("way2", ["-way", "2"])]
+place = aim()
+if place: scenario("upright", place, everything)
+run("./click", "turn"); time.sleep(6)
+place = aim()
+if place: scenario("sideways", place, everything[:3])
