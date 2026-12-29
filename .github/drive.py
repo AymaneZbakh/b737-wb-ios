@@ -7,7 +7,7 @@ folder = run("xcrun", "simctl", "get_app_container", sim, app, "data").stdout.st
 marks = open(out + "/marks.txt", "a")
 def note(words): line = f"MARK {time.time():.3f} {words}"; print(line, flush=True); marks.write(line + "\n"); marks.flush()
 def lines():
-    try: return open(folder + "/Documents/probe.txt", encoding="utf-8").read().split("\n")
+    try: return open(folder + "/Documents/probe.txt", encoding="utf-8").read().splitlines()
     except OSError: return []
 def wait(pattern, start, limit):
     end = time.time() + limit
@@ -23,10 +23,6 @@ def launch(*args):
     found = wait(r"fields (.*)", start, 90)
     time.sleep(3)
     return [tuple(map(int, p.split(","))) for p in found[1].split(";") if p] if found else []
-
-# First without any touch at all.
-launch("-auto", "1"); note("app by code: wait"); time.sleep(14)
-launch("-scene", "uikit", "-auto", "1"); note("plain uikit by code: wait"); time.sleep(14)
 
 # Where on the Mac's screen is the iPad? Click twice and read what the app felt.
 launch("-scene", "uikit"); felt = []
