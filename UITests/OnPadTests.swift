@@ -2,29 +2,34 @@ import XCTest
 
 /// The iPad on its side: inputs, today's maximums and the envelope next to each other.
 final class OnPadTests: XCTestCase {
-    /// Apple's own keyboard: the first key replaces the old number, and tapping a row's name opens its number too.
+    /// Apple's own keys: the first one replaces the old number, tapping a row's name opens its number too, and only numbers go in.
     func testTypingReplacesTheNumber() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
+        func open(_ name: String) { app.textFields[name].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         func check(_ name: String, shows value: String) {
             let shows = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: app.textFields[name])
-            XCTAssertEqual(XCTWaiter.wait(for: [shows], timeout: 10), .completed, "\(name) shows \(app.textFields[name].value ?? "nothing"), not \(value)")
+            XCTAssertEqual(XCTWaiter().wait(for: [shows], timeout: 10), .completed, "\(name) shows \(app.textFields[name].value ?? "nothing"), not \(value)")
         }
         app.launchArguments = ["-demo", "ok", "-appearance", "dark"]
         app.launch()
         XCTAssertTrue(app.textFields["Payload"].waitForExistence(timeout: 30))
-        app.textFields["Payload"].tap()
+        open("Payload")
         app.typeText("22300")
         check("Payload", shows: "22300")
-        app.textFields["DOI"].tap()
+        open("DOI")
         check("Payload", shows: "22,300")
         app.typeText("48.25")
         check("DOI", shows: "48.25")
         app.staticTexts["Trip fuel"].firstMatch.tap()
-        app.typeText(XCUIKeyboardKey.delete.rawValue + "5000")
+        app.typeText(XCUIKeyboardKey.delete.rawValue + "5$0a00")
         check("Trip fuel", shows: "5000")
         check("DOI", shows: "48.25")
+        // The same number again, right after it was typed.
+        open("Trip fuel")
+        app.typeText("4100")
+        check("Trip fuel", shows: "4100")
         XCTAssertTrue(app.keyboards.count > 0, "Apple's keyboard is not open")
     }
 
