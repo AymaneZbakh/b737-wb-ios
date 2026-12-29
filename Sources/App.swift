@@ -7,6 +7,9 @@ struct B737WBApp: App {
     }
 }
 
+/// iPadOS shows its number keys as a small pad next to the field; the iPhone's keyboard is the usual one.
+@MainActor let isPad = UIDevice.current.userInterfaceIdiom == .pad
+
 enum Page: String { case inputs, result }
 
 enum Appearance: String, CaseIterable {
@@ -39,10 +42,10 @@ struct RootView: View {
         }
         .sensoryFeedback(trigger: balance.status) { _, new in feedback(for: new) }
         .onChange(of: flight) { flight.save() }
-        // Select the whole number when a field is tapped, so typing replaces it.
+        // iPhone: select the whole number when a field is tapped, so typing replaces it.
         .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
-            let field = note.object as? UITextField
-            DispatchQueue.main.async { field?.selectAll(nil) }
+            guard !isPad, let field = note.object as? UITextField else { return }
+            DispatchQueue.main.async { field.selectAll(nil) }
         }
         .task(id: toast) {
             guard let shown = toast else { return }
@@ -52,7 +55,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private func content(_ balance: Balance) -> some View {
-        if width == .regular && UIDevice.current.userInterfaceIdiom == .pad {
+        if width == .regular && isPad {
             PadView(flight: $flight, balance: balance, bar: bar)
         } else {
             TabView(selection: $page) {

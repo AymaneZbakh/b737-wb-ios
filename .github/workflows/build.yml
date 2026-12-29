@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: mkdir -p ../tools && curl -sSfL --retry 3 -m 90 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o ../tools/x.zip && unzip -q ../tools/x.zip -d ../tools && ../tools/xcodegen/bin/xcodegen generate
       - name: Build the IPA
         run: |
           set -o pipefail
@@ -42,7 +42,7 @@ jobs:
           - {device: iPad, names: '"iPad Air 11" "iPad Pro 11" iPad', tests: OnPadTests}
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: mkdir -p ../tools && curl -sSfL --retry 3 -m 90 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o ../tools/x.zip && unzip -q ../tools/x.zip -d ../tools && ../tools/xcodegen/bin/xcodegen generate
       - run: python3 .github/simulator.py ${{ matrix.names }} >> "$GITHUB_ENV"
       - name: Build, and open the app once so the simulator is warm
         run: |
@@ -76,7 +76,7 @@ jobs:
           - {device: iPhone, names: '"iPhone 17" iPhone', pages: inputs result}
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: mkdir -p ../tools && curl -sSfL --retry 3 -m 90 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o ../tools/x.zip && unzip -q ../tools/x.zip -d ../tools && ../tools/xcodegen/bin/xcodegen generate
       - run: python3 .github/simulator.py ${{ matrix.names }} >> "$GITHUB_ENV"
       - name: Take screenshots
         run: |

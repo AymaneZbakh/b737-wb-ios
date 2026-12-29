@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: brew install --quiet xcodegen && xcodegen generate
+      - run: mkdir -p ../tools && curl -sSfL --retry 3 -m 90 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o ../tools/x.zip && unzip -q ../tools/x.zip -d ../tools && ../tools/xcodegen/bin/xcodegen generate
       - name: Build
         run: |
           set -o pipefail
