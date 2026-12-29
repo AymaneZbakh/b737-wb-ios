@@ -4,7 +4,7 @@ import SwiftUI
 struct B737WBApp: App {
     init() { Probe.start() }
     var body: some Scene {
-        WindowGroup { RootView() }
+        WindowGroup { if Probe.scene.isEmpty { RootView() } else { PlainPage() } }
     }
 }
 

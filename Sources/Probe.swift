@@ -1,9 +1,12 @@
+import GameController
 import SwiftUI
 import UIKit
 
 /// Experiment only: writes down everything that makes iPadOS load a keyboard, with the time and who asked.
 enum Probe {
     static let off = UserDefaults.standard.integer(forKey: "off")
+    static let scene = UserDefaults.standard.string(forKey: "scene") ?? ""
+    static let auto = UserDefaults.standard.integer(forKey: "auto")
     private static let file = URL.documentsDirectory.appending(path: "probe.txt")
     private static var link: CADisplayLink?
     private static let watcher = Watcher()
@@ -28,7 +31,7 @@ enum Probe {
     }
 
     static func start() {
-        log("==== launch, \(UIDevice.current.systemVersion)")
+        log("==== launch, \(UIDevice.current.systemVersion) scene=\(scene) auto=\(auto)")
         swap(UIResponder.self, #selector(UIResponder.reloadInputViews), #selector(UIResponder.probe_reload))
         swap(UITextField.self, #selector(UITextField.becomeFirstResponder), #selector(UITextField.probe_become))
         swap(UITextField.self, #selector(UITextField.resignFirstResponder), #selector(UITextField.probe_resign))
@@ -37,12 +40,28 @@ enum Probe {
         for name in names {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in
                 let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect).map { "\($0)" } ?? ""
-                let type = (note.object as? UITextField).map { "keyboardType \($0.keyboardType.rawValue)" } ?? ""
+                let type = (note.object as? UITextField).map { "keyboardType \($0.keyboardType.rawValue) popover \(popover($0)) hardware \(GCKeyboard.coalesced != nil)" } ?? ""
                 log("note \(name.rawValue) \(end)\(type)")
             }
         }
+        // Focus without any touch, as code would do it.
+        if auto > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { log("focus by code"); _ = field(in: nil)?.becomeFirstResponder() } }
         link = CADisplayLink(target: watcher, selector: #selector(Watcher.look))
         link?.add(to: .main, forMode: .common)
+    }
+
+    private static func popover(_ field: UITextField) -> String {
+        if #available(iOS 26.1, *) { return "\(field.allowsNumberPadPopover)" }
+        return "unknown"
+    }
+
+    private static func field(in view: UIView?) -> UITextField? {
+        guard let view else {
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            return windows.lazy.compactMap { field(in: $0) }.first
+        }
+        if let found = view as? UITextField { return found }
+        return view.subviews.lazy.compactMap { field(in: $0) }.first
     }
 
     /// Looks at the keyboard's own windows every frame and notes each change.
@@ -88,4 +107,29 @@ struct RowTap: ViewModifier {
     func body(content: Content) -> some View {
         if Probe.off & 1 == 0 { content.onTapGesture(perform: action) } else { content }
     }
+}
+
+/// Fields with nothing of the app around them, for comparison.
+struct PlainPage: View {
+    @State private var text = "15000"
+    var body: some View {
+        VStack(spacing: 40) {
+            Text("Blank").padding(.top, 60)
+            Group { if Probe.scene == "swiftui" { TextField("0", text: $text).keyboardType(.numberPad) } else { PlainField() } }
+                .frame(width: 200, height: 44).border(.gray)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct PlainField: UIViewRepresentable {
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.keyboardType = .numberPad
+        field.text = "15000"
+        if #available(iOS 26.1, *), Probe.scene == "uikitTrue" { field.allowsNumberPadPopover = true }
+        return field
+    }
+    func updateUIView(_ field: UITextField, context: Context) {}
 }
