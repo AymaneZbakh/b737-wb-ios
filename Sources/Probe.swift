@@ -35,6 +35,8 @@ enum Probe {
         swap(UIResponder.self, #selector(UIResponder.reloadInputViews), #selector(UIResponder.probe_reload))
         swap(UITextField.self, #selector(UITextField.becomeFirstResponder), #selector(UITextField.probe_become))
         swap(UITextField.self, #selector(UITextField.resignFirstResponder), #selector(UITextField.probe_resign))
+        swap(UIApplication.self, #selector(UIApplication.sendEvent(_:)), #selector(UIApplication.probe_send(_:)))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { log("fields " + places().joined(separator: ";")) }
         let names: [NSNotification.Name] = [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification, UIResponder.keyboardWillHideNotification,
             UIResponder.keyboardDidHideNotification, UIResponder.keyboardWillChangeFrameNotification, UITextField.textDidBeginEditingNotification, UITextField.textDidEndEditingNotification]
         for name in names {
@@ -53,6 +55,16 @@ enum Probe {
     private static func popover(_ field: UITextField) -> String {
         if #available(iOS 26.1, *) { return "\(field.allowsNumberPadPopover)" }
         return "unknown"
+    }
+
+    private static func places() -> [String] {
+        var found: [CGRect] = []
+        func walk(_ view: UIView) {
+            if view is UITextField { found.append(view.convert(view.bounds, to: nil)) }
+            view.subviews.forEach(walk)
+        }
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).forEach(walk)
+        return found.sorted { $0.midY < $1.midY }.map { "\(Int($0.midX)),\(Int($0.midY))" }
     }
 
     private static func field(in view: UIView?) -> UITextField? {
@@ -85,6 +97,16 @@ enum Probe {
             let now = seen.joined(separator: " ")
             if now != last { last = now; Probe.log("views " + (now.isEmpty ? "none" : String(now.prefix(900)))) }
         }
+    }
+}
+
+extension UIApplication {
+    @objc func probe_send(_ event: UIEvent) {
+        for touch in event.allTouches ?? [] where touch.phase == .began {
+            let p = touch.location(in: nil)
+            Probe.log("touch \(Int(p.x)),\(Int(p.y)) in \(touch.window.map { NSStringFromClass(type(of: $0)) } ?? "none")")
+        }
+        probe_send(event)
     }
 }
 
